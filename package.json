@@ -1,0 +1,19 @@
+{
+  "name": "mealmate",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MealMate: turn the food you have into recipes that fit a meal goal, with an AI pick. University mash-up project (Open Food Facts + Spoonacular + Gemini).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "log:backfill": "node scripts/backfill-transcripts.mjs",
+    "log:export": "node scripts/export-prompt-dump.mjs"
+  }
+}
