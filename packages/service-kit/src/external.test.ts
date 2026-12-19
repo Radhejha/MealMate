@@ -82,3 +82,15 @@ describe('TtlCache', () => {
     expect([cache.get('a'), cache.get('b'), cache.get('c')]).toEqual([undefined, 2, 3]);
   });
 });
+
+describe('RateLimiter', () => {
+  it('allows `limit` calls per window', async () => {
+    const { RateLimiter } = await import('./index.js');
+    let now = 0;
+    const rl = new RateLimiter(2, 60_000, () => now);
+    expect([rl.tryAcquire(), rl.tryAcquire(), rl.tryAcquire()]).toEqual([true, true, false]);
+    expect(rl.retryAfterMs()).toBe(60_000);
+    now = 60_000;
+    expect(rl.tryAcquire()).toBe(true);
+  });
+});

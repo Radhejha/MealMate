@@ -51,6 +51,8 @@ export const ProductSchema = z.object({
   barcode: z.string().regex(/^\d{8,14}$/, 'Barcode must be 8 to 14 digits'),
   name: z.string().min(1),
   brand: z.string().nullable(),
+  /** Package size as printed, e.g. "500 g". */
+  quantity: z.string().nullable().optional(),
   nutrientsPer100g: NutrientsPer100gSchema,
   nutriScore: NutriScoreSchema.nullable(),
 });

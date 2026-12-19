@@ -62,7 +62,7 @@ export function buildApp(config: Config) {
             });
           } catch (err) {
             // An unknown barcode is not fatal: plan without that product's nutrition data.
-            if (err instanceof AppError && err.upstreamCode === 'NOT_FOUND') {
+            if (err instanceof AppError && (err.upstreamCode === 'PRODUCT_NOT_FOUND' || err.upstreamCode === 'NOT_FOUND')) {
               request.log.info({ barcode }, 'product not found, skipping');
               return null;
             }

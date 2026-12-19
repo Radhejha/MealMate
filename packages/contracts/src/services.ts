@@ -29,6 +29,16 @@ export type ProductParams = z.infer<typeof ProductParamsSchema>;
 export const ProductResponseSchema = ProductSchema;
 export type ProductResponse = z.infer<typeof ProductResponseSchema>;
 
+// food-service: GET /products/search?q=<name>
+export const ProductSearchQuerySchema = z.object({
+  q: z.string().trim().min(2, 'Search term must have at least 2 characters').max(100),
+});
+export type ProductSearchQuery = z.infer<typeof ProductSearchQuerySchema>;
+export const ProductSearchResponseSchema = z.object({
+  products: z.array(ProductSchema).max(5),
+});
+export type ProductSearchResponse = z.infer<typeof ProductSearchResponseSchema>;
+
 // recipe-service: POST /recipes/search
 export const RecipeSearchRequestSchema = z.object({
   ingredients: z.array(z.string().trim().min(1)).min(1, 'At least one ingredient is required').max(50),
