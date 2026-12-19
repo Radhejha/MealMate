@@ -91,9 +91,12 @@ export type MealPlanRequest = z.infer<typeof MealPlanRequestSchema>;
 
 /** What the gateway returns to the web app. */
 export const MealPlanResponseSchema = z.object({
-  pick: AiPickSchema,
+  /** null when no recipe matched the fridge items and the goal. */
+  pick: AiPickSchema.nullable(),
   candidates: z.array(RecipeCandidateSchema),
   /** Ingredients missing for the picked recipe. */
   shoppingList: z.array(z.string().min(1)),
+  /** A note for the user, e.g. why there is no pick. */
+  message: z.string().min(1).optional(),
 });
 export type MealPlanResponse = z.infer<typeof MealPlanResponseSchema>;

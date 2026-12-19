@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { isErrorResponse, type ServiceName } from '@mealmate/contracts';
+import { isErrorResponse, type ErrorCode, type ServiceName } from '@mealmate/contracts';
 import { AppError, formatZodIssues } from './errors.js';
 import { REQUEST_ID_HEADER } from './app.js';
 
@@ -17,6 +17,20 @@ export interface CallServiceOptions<S extends z.ZodType> {
   responseSchema: S;
 }
 
+/**
+ * Codes that describe a problem with an external API behind a service (bad key, quota, rate
+ * limit, ...). They are passed on unchanged, with the service that reported them, so the
+ * client sees e.g. "UPSTREAM_QUOTA_EXCEEDED from recipe-service" instead of a generic error.
+ */
+export const PASS_THROUGH_CODES: readonly ErrorCode[] = [
+  'UPSTREAM_TIMEOUT',
+  'UPSTREAM_UNAVAILABLE',
+  'UPSTREAM_AUTH_FAILED',
+  'UPSTREAM_QUOTA_EXCEEDED',
+  'UPSTREAM_RATE_LIMITED',
+  'UPSTREAM_INVALID_RESPONSE',
+];
+
 const isTimeout = (err: unknown) =>
   err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
 
@@ -25,7 +39,9 @@ const isTimeout = (err: unknown) =>
  * All failures become AppErrors that name the failing service:
  *  - no answer in time        -> UPSTREAM_TIMEOUT (504)
  *  - connection failed        -> UPSTREAM_UNAVAILABLE (503)
- *  - error status / bad body  -> UPSTREAM_ERROR (502), with upstreamCode/upstreamStatus
+ *  - external-API error of the service (PASS_THROUGH_CODES) -> same code, same service
+ *  - other error status       -> UPSTREAM_ERROR (502), with upstreamCode/upstreamStatus
+ *  - answer breaks contract   -> UPSTREAM_INVALID_RESPONSE (502)
  */
 export async function callService<S extends z.ZodType>(opts: CallServiceOptions<S>): Promise<z.output<S>> {
   const { service, timeoutMs } = opts;
@@ -57,6 +73,13 @@ export async function callService<S extends z.ZodType>(opts: CallServiceOptions<
   }
 
   if (!res.ok) {
+    if (isErrorResponse(payload) && PASS_THROUGH_CODES.includes(payload.error.code)) {
+      throw new AppError(payload.error.code, payload.error.message, {
+        service: payload.error.service,
+        upstreamCode: payload.error.code,
+        upstreamStatus: res.status,
+      });
+    }
     if (isErrorResponse(payload)) {
       throw new AppError(
         'UPSTREAM_ERROR',
@@ -73,7 +96,7 @@ export async function callService<S extends z.ZodType>(opts: CallServiceOptions<
   const parsed = opts.responseSchema.safeParse(payload);
   if (!parsed.success) {
     throw new AppError(
-      'UPSTREAM_ERROR',
+      'UPSTREAM_INVALID_RESPONSE',
       `${service} sent a response that does not match the contract: ${formatZodIssues(parsed.error)}`,
       { service },
     );
