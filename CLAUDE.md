@@ -53,6 +53,7 @@ Current state: service skeletons with placeholder data, no external API calls ye
 ```bash
 npm install
 npm run dev            # build packages, then start all four services (tsx watch) with coloured prefixes
+npm run dev:gateway    # start one service on its own (also dev:food, dev:recipe, dev:ai), e.g. to stop it in a demo
 npm test               # build packages, then run all vitest tests (root vitest.config.ts, one summary)
 npm run build          # contracts -> service-kit -> services (tsc to dist/)
 npm run typecheck      # tsc --noEmit in every workspace
@@ -60,7 +61,9 @@ npm run log:backfill   # copy this project's Claude Code transcripts into logs/s
 npm run log:export     # regenerate docs/prompts/prompt-dump.md (keeps annotations)
 ```
 
-`packages/contracts` and `packages/service-kit` are used from their built `dist/`. After changing them while `npm run dev` is running, run `npm run build:packages`.
+`packages/contracts` and `packages/service-kit` are used from their built `dist/`. After changing them while `npm run dev` is running, run `npm run build:packages`; tsx then restarts the services.
+
+Dev logs are pretty-printed with pino-pretty (`src/dev.ts` in each service sets `LOG_PRETTY=true`), one line per entry with the request id in front: `[13:30:51.415] INFO: [demo-3] incoming request POST /recipes/search`. Production and Docker log JSON. With `npm run dev`, one crashing service stops the others (`--kill-others-on-fail`); for a demo of a failing service, start the services one by one with the `dev:*` scripts and stop one of them.
 
 Slash command: `/diary` writes or updates today's diary draft in `docs/diary/`.
 

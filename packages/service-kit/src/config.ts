@@ -9,6 +9,8 @@ import type { ServiceName } from '@mealmate/contracts';
 export const baseConfigShape = {
   HOST: z.string().min(1).default('127.0.0.1'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /** Human-readable logs via pino-pretty (development only; set by the services' src/dev.ts). */
+  LOG_PRETTY: z.stringbool().default(false),
 };
 
 /** Port variable with a default, e.g. port(4001). */

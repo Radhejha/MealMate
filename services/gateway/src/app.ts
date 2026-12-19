@@ -21,7 +21,7 @@ export const SERVICE = 'gateway' as const;
 const VERSION = readPackageVersion(import.meta.url);
 
 export function buildApp(config: Config) {
-  const app = createService({ service: SERVICE, version: VERSION, logLevel: config.LOG_LEVEL });
+  const app = createService({ service: SERVICE, version: VERSION, logLevel: config.LOG_LEVEL, pretty: config.LOG_PRETTY });
 
   /**
    * POST /meal-plan

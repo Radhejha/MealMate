@@ -25,8 +25,8 @@ function placeholderPick(goal: MealGoal, candidates: RecipeCandidate[]): AiPick 
   };
 }
 
-export function buildApp(config: Pick<Config, 'LOG_LEVEL'>) {
-  const app = createService({ service: SERVICE, version: VERSION, logLevel: config.LOG_LEVEL });
+export function buildApp(config: Pick<Config, 'LOG_LEVEL'> & Partial<Pick<Config, 'LOG_PRETTY'>>) {
+  const app = createService({ service: SERVICE, version: VERSION, logLevel: config.LOG_LEVEL, pretty: config.LOG_PRETTY });
 
   app.post('/pick', async (request) => {
     const input = parseInput(PickRequestSchema, request.body, 'request body');

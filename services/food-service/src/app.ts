@@ -27,8 +27,8 @@ function exampleProduct(barcode: string): Product {
   };
 }
 
-export function buildApp(config: Pick<Config, 'LOG_LEVEL'>) {
-  const app = createService({ service: SERVICE, version: VERSION, logLevel: config.LOG_LEVEL });
+export function buildApp(config: Pick<Config, 'LOG_LEVEL'> & Partial<Pick<Config, 'LOG_PRETTY'>>) {
+  const app = createService({ service: SERVICE, version: VERSION, logLevel: config.LOG_LEVEL, pretty: config.LOG_PRETTY });
 
   app.get('/products/:barcode', async (request) => {
     const { barcode } = parseInput(ProductParamsSchema, request.params, 'path parameters');
