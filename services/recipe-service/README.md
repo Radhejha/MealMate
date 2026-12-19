@@ -1,7 +1,17 @@
 # services/recipe-service
 
-Microservice that wraps **Spoonacular**: finds recipes for the available ingredients that fit a meal goal (meal type, calories, minimum protein).
+Microservice that wraps **Spoonacular**: finds recipes for the available ingredients that fit a meal goal.
 
-Owns exactly one external API, exposes `GET /health`, validates input and output with the zod schemas from `packages/contracts`. Reads `SPOONACULAR_API_KEY` from `.env`.
+- Port: `4002` (`RECIPE_SERVICE_PORT`)
+- `GET /health`
+- `POST /recipes/search` with `RecipeSearchRequest { ingredients, goal }` → `RecipeSearchResponse { candidates }`
+- Config: `SPOONACULAR_API_KEY` (optional for now; required once real calls are added)
 
-_Placeholder: no code yet._
+**Status:** placeholder. It returns three fixed example candidates matching `@mealmate/contracts`. No calls to Spoonacular yet.
+
+```bash
+npm run dev -w @mealmate/recipe-service
+npm test -w @mealmate/recipe-service
+curl -X POST localhost:4002/recipes/search -H "content-type: application/json" \
+  -d '{"ingredients":["chicken breast","rice"],"goal":{"mealType":"lunch","targetKcal":600}}'
+```
