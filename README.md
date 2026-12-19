@@ -16,34 +16,112 @@ It is a university project for the course *From Coding to Composing: Mash-Up Eng
 
 GitHub (private): <https://github.com/Radhejha/MealMate>
 
-## Architecture (planned)
+## Architecture
 
-npm workspaces monorepo, TypeScript everywhere.
+npm workspaces monorepo, TypeScript everywhere, Fastify services, shared zod contracts.
 
 ```
-apps/web  ──>  services/gateway (Fastify, orchestrator / BFF)
-                   ├──> services/food-service    ──> Open Food Facts
-                   ├──> services/recipe-service  ──> Spoonacular
-                   └──> services/ai-service      ──> Google Gemini
-packages/contracts: shared zod schemas and types
+apps/web (planned) ──>  services/gateway :4000  (orchestrator / BFF)
+                            ├──> services/recipe-service :4002  ──> Spoonacular
+                            ├──> services/food-service   :4001  ──> Open Food Facts
+                            └──> services/ai-service     :4003  ──> Google Gemini
+packages/contracts:   shared zod schemas, types and error format
+packages/service-kit: shared Fastify setup (health, request id, errors, config, timeouts)
 ```
 
-Each service owns exactly one external API, exposes `GET /health`, validates its input and output with the shared zod schemas and returns errors in one shared JSON format. Design decisions are recorded as ADRs in [docs/architecture/decisions/](docs/architecture/decisions/).
+Each service owns exactly one external API, exposes `GET /health`, validates its input and output with the shared zod schemas, uses timeouts and returns errors in one shared JSON format. Diagrams and the service table are in [docs/architecture/](docs/architecture/README.md). Design decisions are recorded as ADRs in [docs/architecture/decisions/](docs/architecture/decisions/).
 
-> Status: repository foundation only. No app code yet.
+> **Status:** running service skeletons. The services return **placeholder data** and do not call the external APIs yet. The web app is not built yet.
 
 ## Setup
 
-Requirements: Node.js 20 or newer, npm, git. [Claude Code](https://claude.com/claude-code) for the AI collaboration logging.
+Requirements: Node.js 20 or newer, npm, git. Optional: Docker. [Claude Code](https://claude.com/claude-code) for the AI collaboration logging.
 
 ```bash
 git clone https://github.com/Radhejha/MealMate.git mealmate
 cd mealmate
-cp .env.example .env      # then fill in SPOONACULAR_API_KEY, GEMINI_API_KEY, GEMINI_MODEL
-npm install               # once the workspaces contain packages
+npm install
+cp .env.example .env      # optional for now; API keys are only needed once the real API calls exist
 ```
 
-`.env` is git-ignored. Never commit API keys.
+`.env` is git-ignored. Never commit API keys. All services read the `.env` in the repository root; see [.env.example](.env.example) for every setting and its default.
+
+## Run, test, build
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Builds the shared packages, then starts all four services with automatic restart and readable logs, each line marked `[gateway]`, `[food]`, `[recipe]` or `[ai]` |
+| `npm run dev:gateway`, `dev:food`, `dev:recipe`, `dev:ai` | Starts one service on its own, e.g. to stop one during a demo and show how the gateway reacts |
+| `npm test` | Runs all tests (vitest) with one summary |
+| `npm run build` | Compiles contracts → service-kit → services to `dist/` |
+| `npm run typecheck` | Type-checks every workspace |
+
+| Service | URL |
+| --- | --- |
+| gateway | http://localhost:4000 |
+| food-service | http://localhost:4001 |
+| recipe-service | http://localhost:4002 |
+| ai-service | http://localhost:4003 |
+
+**With Docker (optional):** `docker compose up --build` starts the same four services in containers on the same ports, and `docker compose down` stops them. API keys are taken from `.env`.
+
+## Calling the services
+
+Health of every service:
+
+```bash
+curl http://localhost:4000/health
+# {"status":"ok","service":"gateway","version":"0.1.0","time":"2026-12-19T13:35:22.660Z"}
+```
+
+Create a meal plan through the gateway. The example request is in [docs/examples/meal-plan-request.json](docs/examples/meal-plan-request.json):
+
+```bash
+curl -X POST http://localhost:4000/meal-plan \
+  -H "content-type: application/json" \
+  -H "x-request-id: demo-1" \
+  --data-binary @docs/examples/meal-plan-request.json
+```
+
+The request in the file:
+
+```json
+{
+  "fridgeItems": [
+    { "name": "chicken breast", "quantity": 300, "unit": "g" },
+    { "name": "rice", "quantity": 200, "unit": "g" },
+    { "name": "broccoli" },
+    { "name": "skyr", "barcode": "4006040000000" }
+  ],
+  "goal": { "mealType": "lunch", "targetKcal": 600, "maxKcal": 700, "minProteinG": 45 }
+}
+```
+
+The answer (placeholder data, shortened):
+
+```json
+{
+  "pick": { "recipeId": 715538, "why": "Placeholder pick: \"Chicken and Rice Bowl with Broccoli\" has 610 kcal and 48 g protein, ...", "tweak": "Placeholder tweak: ..." },
+  "candidates": [ { "id": 715538, "title": "Chicken and Rice Bowl with Broccoli", "kcal": 610, "proteinG": 48, "usedIngredients": ["chicken breast", "rice", "broccoli"], "missingIngredients": ["soy sauce", "sesame seeds"] }, "..." ],
+  "shoppingList": ["soy sauce", "sesame seeds"]
+}
+```
+
+If a service is down, the gateway names it in the shared error format:
+
+```json
+{ "error": { "code": "UPSTREAM_UNAVAILABLE", "message": "recipe-service is not reachable at http://127.0.0.1:4002", "service": "recipe-service", "requestId": "demo-1" } }
+```
+
+The `x-request-id` header is optional. It is returned in the response and appears in the log lines of every service that handled the request.
+
+**Windows:** in PowerShell, write `curl.exe` instead of `curl` (in Windows PowerShell 5.1, `curl` is an alias for `Invoke-WebRequest`), and put the command on one line or end lines with a backtick instead of `\`. Or use PowerShell's own command:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:4000/meal-plan -ContentType "application/json" -InFile docs/examples/meal-plan-request.json
+```
+
+The individual services can be called directly too, for example `curl http://localhost:4001/products/3017620422003`. All endpoints are listed in [docs/architecture/](docs/architecture/README.md#services).
 
 ## How the AI collaboration is logged
 
@@ -78,4 +156,4 @@ Configured in [.claude/settings.json](.claude/settings.json), which is committed
 
 ## Repository layout
 
-See [CLAUDE.md](CLAUDE.md) for the full folder map and the working rules for the AI assistant.
+See [CLAUDE.md](CLAUDE.md) for the full folder map and the working rules for the AI assistant, and the README in each folder for details.

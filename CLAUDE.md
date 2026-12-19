@@ -14,17 +14,22 @@ Use case: users enter or scan the food they have, set a meal goal (for example "
 
 Course rules: a clearly defined use case, at least two external APIs, a microservice architecture, built primarily with generative AI tools.
 
-## Architecture (planned)
+## Architecture
 
-npm workspaces monorepo, TypeScript everywhere, Node 20+.
+npm workspaces monorepo, TypeScript everywhere, Node 20+. Diagrams, the service table and the `POST /meal-plan` sequence are in [docs/architecture/README.md](docs/architecture/README.md); decisions are in ADR 0001 and 0002.
 
 ```
-apps/web  ──HTTP──>  services/gateway (Fastify, orchestrator / BFF)
-                         ├──> services/food-service    ──> Open Food Facts
-                         ├──> services/recipe-service  ──> Spoonacular
-                         └──> services/ai-service      ──> Google Gemini
-packages/contracts: shared zod schemas + types used by all of the above
+apps/web (planned) ──HTTP──>  services/gateway :4000 (Fastify, orchestrator / BFF)
+                                  ├──> services/recipe-service :4002  ──> Spoonacular
+                                  ├──> services/food-service   :4001  ──> Open Food Facts
+                                  └──> services/ai-service     :4003  ──> Google Gemini
+packages/contracts:   shared zod schemas + types + ErrorResponse (used by all of the above)
+packages/service-kit: shared Fastify setup: /health, x-request-id, error handler, zod config, callService with timeouts
 ```
+
+Current state: the services run and return **placeholder data**. Next: real calls to Open Food Facts, Spoonacular and Gemini (one service at a time), then the web app.
+
+A new service or route follows the existing pattern: `src/config.ts` (zod schema with `baseConfigShape`), `src/app.ts` (`buildApp(config)` with `createService`, `parseInput`/`parseOutput`), `src/server.ts` (`loadConfigOrExit` + `startService`), `src/dev.ts` (pretty logs), `src/app.test.ts` (vitest with `app.inject`). Downstream calls go through `callService`.
 
 ## Folder map
 
@@ -36,7 +41,11 @@ packages/contracts: shared zod schemas + types used by all of the above
 | `services/recipe-service/` | Wraps Spoonacular |
 | `services/ai-service/` | Wraps Google Gemini |
 | `packages/contracts/` | Shared zod schemas, inferred types, shared error format |
-| `docs/architecture/decisions/` | ADRs (`NNNN-title.md`, template in the README) |
+| `packages/service-kit/` | Shared Fastify setup for all services (health, request id, errors, config, HTTP client) |
+| `services/*/Dockerfile`, `docker-compose.yml` | Optional container setup |
+| `docs/architecture/` | Architecture overview with Mermaid diagrams and service table |
+| `docs/examples/` | Example requests, e.g. `meal-plan-request.json` |
+| `docs/architecture/decisions/` | ADRs (`NNNN-title.md`, template in the README): 0001 service per API + gateway, 0002 TypeScript/Fastify/zod |
 | `docs/diary/` | Daily diary `YYYY-MM-DD.md` (drafts via `/diary`) |
 | `docs/prompts/` | `prompt-dump.md` (generated, annotated by hand) and prompt write-ups |
 | `docs/reflection/` | Reflection on the AI-assisted process |
@@ -47,8 +56,6 @@ packages/contracts: shared zod schemas + types used by all of the above
 | `.claude/` | Project settings (hooks), hook scripts, slash commands |
 
 ## How to run things
-
-Current state: service skeletons with placeholder data, no external API calls yet, no web app yet.
 
 ```bash
 npm install
@@ -67,9 +74,26 @@ Optional, with Docker: `docker compose up --build` builds one image per service 
 
 Dev logs are pretty-printed with pino-pretty (`src/dev.ts` in each service sets `LOG_PRETTY=true`), one line per entry with the request id in front: `[13:30:51.415] INFO: [demo-3] incoming request POST /recipes/search`. Production and Docker log JSON. With `npm run dev`, one crashing service stops the others (`--kill-others-on-fail`); for a demo of a failing service, start the services one by one with the `dev:*` scripts and stop one of them.
 
-Slash command: `/diary` writes or updates today's diary draft in `docs/diary/`.
+## Calling the services
 
-Prompt and session logging runs automatically through the hooks in `.claude/settings.json`. Update this section when services and the web app get dev/build/test scripts.
+| Service | Port | Endpoints |
+| --- | --- | --- |
+| gateway | 4000 | `GET /health`, `POST /meal-plan` |
+| food-service | 4001 | `GET /health`, `GET /products/:barcode` (`00000000` → 404) |
+| recipe-service | 4002 | `GET /health`, `POST /recipes/search` |
+| ai-service | 4003 | `GET /health`, `POST /pick` |
+
+```bash
+curl http://localhost:4000/health
+curl -X POST http://localhost:4000/meal-plan -H "content-type: application/json" -H "x-request-id: demo-1" \
+  --data-binary @docs/examples/meal-plan-request.json
+```
+
+On Windows PowerShell use `curl.exe` (not the `curl` alias), on one line. Errors always have the shape `{ "error": { "code", "message", "service", "requestId" } }`; for a failing downstream service, `service` names it (503/504/502).
+
+## AI collaboration logging
+
+Prompt and session logging runs automatically through the hooks in `.claude/settings.json` (see README.md). Slash command: `/diary` writes or updates today's diary draft in `docs/diary/`.
 
 ## Rules for Claude (every session)
 
