@@ -13,7 +13,19 @@
     "packages/*"
   ],
   "scripts": {
+    "build:packages": "npm run build -w @mealmate/contracts && npm run build -w @mealmate/service-kit",
+    "build": "npm run build:packages && npm run build -w services",
+    "predev": "npm run build:packages",
+    "dev": "concurrently --names gateway,food,recipe,ai --prefix-colors cyan.bold,green.bold,yellow.bold,magenta.bold --prefix \"[{name}]\" --kill-others-on-fail \"npm run dev -w @mealmate/gateway\" \"npm run dev -w @mealmate/food-service\" \"npm run dev -w @mealmate/recipe-service\" \"npm run dev -w @mealmate/ai-service\"",
+    "pretest": "npm run build:packages",
+    "test": "vitest run",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
     "log:backfill": "node scripts/backfill-transcripts.mjs",
     "log:export": "node scripts/export-prompt-dump.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

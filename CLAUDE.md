@@ -48,12 +48,19 @@ packages/contracts: shared zod schemas + types used by all of the above
 
 ## How to run things
 
-Current state: foundation only, no app code yet.
+Current state: service skeletons with placeholder data, no external API calls yet, no web app yet.
 
 ```bash
+npm install
+npm run dev            # build packages, then start all four services (tsx watch) with coloured prefixes
+npm test               # build packages, then run all vitest tests (root vitest.config.ts, one summary)
+npm run build          # contracts -> service-kit -> services (tsc to dist/)
+npm run typecheck      # tsc --noEmit in every workspace
 npm run log:backfill   # copy this project's Claude Code transcripts into logs/sessions/
 npm run log:export     # regenerate docs/prompts/prompt-dump.md (keeps annotations)
 ```
+
+`packages/contracts` and `packages/service-kit` are used from their built `dist/`. After changing them while `npm run dev` is running, run `npm run build:packages`.
 
 Slash command: `/diary` writes or updates today's diary draft in `docs/diary/`.
 
