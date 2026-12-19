@@ -13,6 +13,15 @@ export const baseConfigShape = {
   LOG_PRETTY: z.stringbool().default(false),
 };
 
+/** Settings for services that call an external API. */
+export const externalApiConfigShape = {
+  /** How long successful external API answers are cached (0 = no cache). Default 10 minutes. */
+  CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(86_400).default(600),
+};
+
+/** Timeout in milliseconds with a default, e.g. timeoutMs(6000). */
+export const timeoutMs = (defaultMs: number) => z.coerce.number().int().min(100).max(120_000).default(defaultMs);
+
 /** Port variable with a default, e.g. port(4001). */
 export const port = (defaultPort: number) => z.coerce.number().int().min(1).max(65535).default(defaultPort);
 

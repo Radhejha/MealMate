@@ -56,7 +56,7 @@ export const ProductSchema = z.object({
 });
 export type Product = z.infer<typeof ProductSchema>;
 
-/** A recipe that could be cooked with (some of) the fridge items. */
+/** A recipe that could be cooked with (some of) the fridge items. kcal and protein are per serving. */
 export const RecipeCandidateSchema = z.object({
   id: z.number().int().positive(),
   title: z.string().min(1),
@@ -64,6 +64,11 @@ export const RecipeCandidateSchema = z.object({
   proteinG: z.number().nonnegative(),
   usedIngredients: z.array(z.string().min(1)),
   missingIngredients: z.array(z.string().min(1)),
+  imageUrl: z.url().optional(),
+  /** Link to the full recipe. */
+  sourceUrl: z.url().optional(),
+  readyInMinutes: z.number().int().positive().optional(),
+  servings: z.number().positive().optional(),
 });
 export type RecipeCandidate = z.infer<typeof RecipeCandidateSchema>;
 

@@ -33,8 +33,10 @@ export type ProductResponse = z.infer<typeof ProductResponseSchema>;
 export const RecipeSearchRequestSchema = z.object({
   ingredients: z.array(z.string().trim().min(1)).min(1, 'At least one ingredient is required').max(50),
   goal: MealGoalSchema,
+  /** How many candidates to return (default 5). */
+  number: z.number().int().min(1).max(10).default(5),
 });
-export type RecipeSearchRequest = z.infer<typeof RecipeSearchRequestSchema>;
+export type RecipeSearchRequest = z.input<typeof RecipeSearchRequestSchema>;
 export const RecipeSearchResponseSchema = z.object({
   candidates: z.array(RecipeCandidateSchema),
 });

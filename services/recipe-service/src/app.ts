@@ -3,47 +3,58 @@ import {
   RecipeSearchResponseSchema,
   type RecipeCandidate,
 } from '@mealmate/contracts';
-import { createService, parseInput, parseOutput, readPackageVersion } from '@mealmate/service-kit';
+import { createService, parseInput, parseOutput, readPackageVersion, TtlCache } from '@mealmate/service-kit';
 import type { Config } from './config.js';
+import { EXAMPLE_CANDIDATES } from './mock.js';
+import { buildQuery, createSpoonacularClient } from './spoonacular.js';
 
 export const SERVICE = 'recipe-service' as const;
 const VERSION = readPackageVersion(import.meta.url);
 
-// PLACEHOLDER: fixed example data until Spoonacular is wired in.
-export const EXAMPLE_CANDIDATES: RecipeCandidate[] = [
-  {
-    id: 715538,
-    title: 'Chicken and Rice Bowl with Broccoli',
-    kcal: 610,
-    proteinG: 48,
-    usedIngredients: ['chicken breast', 'rice', 'broccoli'],
-    missingIngredients: ['soy sauce', 'sesame seeds'],
-  },
-  {
-    id: 642583,
-    title: 'Greek Yogurt Chicken Wrap',
-    kcal: 540,
-    proteinG: 42,
-    usedIngredients: ['chicken breast', 'greek yogurt'],
-    missingIngredients: ['tortilla wraps', 'cucumber'],
-  },
-  {
-    id: 716429,
-    title: 'Egg Fried Rice',
-    kcal: 520,
-    proteinG: 21,
-    usedIngredients: ['rice', 'eggs'],
-    missingIngredients: ['spring onions', 'peas'],
-  },
-];
-
-export function buildApp(config: Pick<Config, 'LOG_LEVEL'> & Partial<Pick<Config, 'LOG_PRETTY'>>) {
+export function buildApp(config: Config) {
   const app = createService({ service: SERVICE, version: VERSION, logLevel: config.LOG_LEVEL, pretty: config.LOG_PRETTY });
+
+  const spoonacular =
+    config.RECIPE_SOURCE === 'spoonacular' && config.SPOONACULAR_API_KEY
+      ? createSpoonacularClient({
+          apiKey: config.SPOONACULAR_API_KEY,
+          baseUrl: config.SPOONACULAR_BASE_URL,
+          timeoutMs: config.SPOONACULAR_TIMEOUT_MS,
+        })
+      : null;
+  const cache = new TtlCache<RecipeCandidate[]>(config.CACHE_TTL_SECONDS * 1000);
+
+  app.log.info(
+    { source: config.RECIPE_SOURCE, cacheTtlSeconds: config.CACHE_TTL_SECONDS },
+    config.RECIPE_SOURCE === 'mock' ? 'RECIPE_SOURCE=mock: returning example data' : 'using Spoonacular',
+  );
 
   app.post('/recipes/search', async (request) => {
     const input = parseInput(RecipeSearchRequestSchema, request.body, 'request body');
-    request.log.debug({ ingredients: input.ingredients.length, goal: input.goal }, 'recipe search (placeholder)');
-    return parseOutput(RecipeSearchResponseSchema, { candidates: EXAMPLE_CANDIDATES });
+
+    if (!spoonacular) {
+      return parseOutput(RecipeSearchResponseSchema, { candidates: EXAMPLE_CANDIDATES.slice(0, input.number) });
+    }
+
+    const query = buildQuery(input);
+    const { value: candidates, cached } = await cache.getOrLoad(JSON.stringify(query), async () => {
+      const result = await spoonacular.search(query);
+      request.log.info(
+        {
+          quotaRequest: result.quota.request,
+          quotaUsed: result.quota.used,
+          quotaLeft: result.quota.left,
+          results: result.candidates.length,
+          totalResults: result.totalResults,
+        },
+        `Spoonacular quota: used ${result.quota.used ?? '?'}, left ${result.quota.left ?? '?'}`,
+      );
+      if (result.skipped > 0) request.log.warn({ skipped: result.skipped }, 'skipped recipes without calories or protein');
+      return result.candidates;
+    });
+    if (cached) request.log.info({ results: candidates.length }, 'served from cache (no Spoonacular call)');
+
+    return parseOutput(RecipeSearchResponseSchema, { candidates });
   });
 
   return app;

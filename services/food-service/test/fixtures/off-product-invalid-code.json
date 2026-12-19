@@ -1,0 +1,12 @@
+{
+  "_recorded": {
+    "date": "2026-12-19",
+    "url": "https://world.openfoodfacts.org/api/v2/product/0000000000017.json?fields=code,product_name,brands,quantity,nutriscore_grade,nutriments",
+    "status": 200
+  },
+  "body": {
+    "code": "00000017",
+    "status": 0,
+    "status_verbose": "no code or invalid code"
+  }
+}

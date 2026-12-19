@@ -1,0 +1,12 @@
+{
+  "_recorded": {
+    "date": "2026-12-19",
+    "url": "https://world.openfoodfacts.org/api/v2/product/4006040000003.json?fields=code,product_name,brands,quantity,nutriscore_grade,nutriments",
+    "status": 404
+  },
+  "body": {
+    "code": "4006040000003",
+    "status": 0,
+    "status_verbose": "product not found"
+  }
+}
