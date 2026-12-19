@@ -198,3 +198,96 @@ everything else is overwritten.
 - Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
 - Result (accepted / changed / rejected) and why:
 <!-- annotation:end -->
+
+### 23:01:04
+<!-- entry: 2026-12-19T23:01:04.092+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-19T23:01:04.092+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `a88123c` on `main`
+
+> <pasted_content id="3b96">
+> Read CLAUDE.md first. Today's task: replace the placeholder data in recipe-service and food-service with real calls to Spoonacular and Open Food Facts. ai-service stays a placeholder for now. Run all steps in one go: after each step, run npm test and commit with a Conventional Commits message without asking me. Stop and ask only if a test fails and you cannot fix it, or a decision would change the architecture.
+>
+> Rules for both services:
+> - Validate every external response with a zod schema before mapping it to our contracts. Unknown extra fields are fine; missing required fields become a clear error.
+> - Map external failures to our shared ErrorResponse with clear codes, e.g. UPSTREAM_TIMEOUT, UPSTREAM_AUTH_FAILED, UPSTREAM_QUOTA_EXCEEDED, UPSTREAM_RATE_LIMITED, UPSTREAM_INVALID_RESPONSE, PRODUCT_NOT_FOUND.
+> - Never log or return API keys. Send the Spoonacular key in the x-api-key header, not in the URL.
+> - A small in-memory cache with a TTL (configurable, default 10 minutes) so repeated requests do not use up the API quota.
+> - A setting per service to switch between the real API and the current placeholder data (RECIPE_SOURCE=spoonacular|mock, FOOD_SOURCE=openfoodfacts|mock). Default is the real API; mock stays available as a demo fallback.
+> - npm test must never call the real APIs: use recorded example responses as fixtures and mock fetch.
+>
+> Step 1, recipe-service (Spoonacular):
+> - POST /recipes/search calls GET https://api.spoonacular.com/recipes/complexSearch with includeIngredients (from the fridge items), maxCalories, minProtein, type (from the meal goal), number (default 5), sort=min-missing-ingredients, fillIngredients=true, addRecipeNutrition=true.
+> - Map each result to RecipeCandidate: id, title, kcal, protein g, used and missing ingredients, image URL if present (add optional fields to the contracts if needed).
+> - Read the quota response headers (X-API-Quota-Used, X-API-Quota-Left) and log them at info level.
+> - Handle 401 (bad key), 402 (daily quota used up) and 429 (rate limit), plus timeouts and invalid JSON.
+> - SPOONACULAR_API_KEY is now required when RECIPE_SOURCE=spoonacular.
+>
+> Step 2, food-service (Open Food Facts):
+> - GET /products/:barcode calls https://world.openfoodfacts.org/api/v2/product/{barcode}.json with only the fields we need (code, product_name, brands, quantity, nutriscore_grade, nutriments).
+> - Send a User-Agent like "MealMate/0.1 (university student project)", as Open Food Facts asks. No email address in it.
+> - Map to Product: kcal, protein, carbs, fat, sugar and salt per 100 g; missing values become null, not 0.
+> - "product not found" from Open Food Facts becomes 404 PRODUCT_NOT_FOUND.
+> - Add GET /products/search?q=<name> (max 5 results) via the Open Food Facts search API, so users can find products without a barcode. Respect their rate limits and keep it cached.
+>
+> Step 3, gateway:
+> - Adjust the gateway to the real data where needed. Keep the rule that an unknown barcode is skipped. If recipe-service returns zero recipes, return 200 with an empty candidate list and a clear message instead of an error.
+> - Update the gateway test.
+>
+> Step 4, docs:
+> - ADR 0003 "Integration of external APIs": key in header, validation with zod, error code mapping, cache, mock fallback, quota protection. Include an "AI involvement" section.
+> - Update docs/architecture/README.md (table, sequence diagram notes), the service READMEs, CLAUDE.md and README.md. Add a .env.example entry for every new setting.
+>
+> Step 5, live check (keep it to max 5 real Spoonacular calls to save my quota):
+> - Start everything with npm run dev.
+> - Call food-service with a real barcode (e.g. 20047559) and with an unknown one.
+> - Call POST /meal-plan with docs/examples/meal-plan-request.json and show me the real recipes, kcal, protein and shopping list.
+> - Show one failure case: start recipe-service once with a wrong key (only for that run, not in .env) and show the gateway response.
+> - Show the remaining Spoonacular quota from the logs.
+> - Stop all services and check the ports are free. Then push to GitHub.
+>
+> At the end, give me a short summary: what works, what was hard, which errors are handled, and anything I should check myself.
+> </pasted_content id="3b96">
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
+
+### 23:16:17
+<!-- entry: 2026-12-19T23:16:17.106+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-19T23:16:17.106+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `a7777a4` on `main`
+
+> /diary Write today's evening entry for prompt 3 into docs/diary/2026-12-19.md as a new section "Evening session" below the existing entry (don't change the morning part). Include: that I ran this prompt in one go on purpose and let you commit without asking for each step, what works now, the errors that are handled, what was hard (Open Food Facts quirks, timeout ordering, gateway hiding error codes), and the open points as next steps: no-key start mode for graders, example file with a known barcode, Docker re-test, testing 402/429 only with fakes.
+> Show me the section. After I confirm, run npm run log:export, do the secret check, commit as "docs(diary): add evening session for 2026-12-19" and push.
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
+
+### 23:19:56
+<!-- entry: 2026-12-19T23:19:56.976+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-19T23:19:56.976+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `a7777a4` on `main`
+
+> <pasted_content id="3b96">
+> Change the two points under "Did not work / had to be corrected":
+> - Replace "I review afterwards, not before each commit" with: "Trade-off of the one-go run: I reviewed the final summary and the live check instead of each commit. I will review the four commits on GitHub before the next session."
+> - Replace the CLAUDE.md point with: "CLAUDE.md rule 1 (commit only after my approval) stays the default; one-go runs are a deliberate exception that I state in the prompt." Also add that sentence to rule 1 in CLAUDE.md.
+> Then go ahead: export, secret check, commit and push.
+> </pasted_content id="3b96">
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->

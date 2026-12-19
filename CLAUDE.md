@@ -107,7 +107,7 @@ Prompt and session logging runs automatically through the hooks in `.claude/sett
 
 ## Rules for Claude (every session)
 
-1. **Small steps.** Work in small, reviewable steps. After each finished step, propose a Conventional Commits message (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:` ...) and **commit only when the user says so**.
+1. **Small steps.** Work in small, reviewable steps. After each finished step, propose a Conventional Commits message (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:` ...) and **commit only when the user says so**. This stays the default; one-go runs are a deliberate exception that the user states in the prompt.
 2. **No secrets anywhere.** Never put API keys in code, logs, docs or chat. Read them from `.env` (template: `.env.example`). Never print `.env` contents.
 3. **Microservice contract.** Each microservice:
    - owns exactly **one** external API,
