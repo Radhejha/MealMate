@@ -12,6 +12,10 @@ It is a university project for the course *From Coding to Composing: Mash-Up Eng
 | [Spoonacular](https://spoonacular.com/food-api) | Recipes that fit the ingredients and the meal goal |
 | [Google Gemini](https://ai.google.dev/) | AI pick, short explanation and a tweak |
 
+## Repository
+
+GitHub (private): <https://github.com/Radhejha/MealMate>
+
 ## Architecture (planned)
 
 npm workspaces monorepo, TypeScript everywhere.
@@ -33,7 +37,7 @@ Each service owns exactly one external API, exposes `GET /health`, validates its
 Requirements: Node.js 20 or newer, npm, git. [Claude Code](https://claude.com/claude-code) for the AI collaboration logging.
 
 ```bash
-git clone <repo-url> mealmate
+git clone https://github.com/Radhejha/MealMate.git mealmate
 cd mealmate
 cp .env.example .env      # then fill in SPOONACULAR_API_KEY, GEMINI_API_KEY, GEMINI_MODEL
 npm install               # once the workspaces contain packages
