@@ -61,6 +61,8 @@ npm run log:backfill   # copy this project's Claude Code transcripts into logs/s
 npm run log:export     # regenerate docs/prompts/prompt-dump.md (keeps annotations)
 ```
 
+Optional, with Docker: `docker compose up --build` builds one image per service (`services/*/Dockerfile`, build context = repo root, multi-stage, production deps only, `HOST=0.0.0.0`, healthcheck on `/health`) and publishes ports 4000–4003. API keys are passed from the root `.env`, and each service gets only its own. `npm run dev` stays the main way to run things.
+
 `packages/contracts` and `packages/service-kit` are used from their built `dist/`. After changing them while `npm run dev` is running, run `npm run build:packages`; tsx then restarts the services.
 
 Dev logs are pretty-printed with pino-pretty (`src/dev.ts` in each service sets `LOG_PRETTY=true`), one line per entry with the request id in front: `[13:30:51.415] INFO: [demo-3] incoming request POST /recipes/search`. Production and Docker log JSON. With `npm run dev`, one crashing service stops the others (`--kill-others-on-fail`); for a demo of a failing service, start the services one by one with the `dev:*` scripts and stop one of them.

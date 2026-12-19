@@ -1,0 +1,60 @@
+# Optional way to run all services in containers. The main way is `npm run dev`.
+#   docker compose up --build        then: curl localhost:4000/health
+# API keys come from the .env file in this folder (Compose reads it for ${...});
+# each service only gets the variables it needs.
+
+name: mealmate
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      FOOD_SERVICE_URL: http://food-service:4001
+      RECIPE_SERVICE_URL: http://recipe-service:4002
+      AI_SERVICE_URL: http://ai-service:4003
+    depends_on:
+      food-service:
+        condition: service_healthy
+      recipe-service:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  food-service:
+    build:
+      context: .
+      dockerfile: services/food-service/Dockerfile
+    ports:
+      - "4001:4001"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    restart: unless-stopped
+
+  recipe-service:
+    build:
+      context: .
+      dockerfile: services/recipe-service/Dockerfile
+    ports:
+      - "4002:4002"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SPOONACULAR_API_KEY: ${SPOONACULAR_API_KEY:-}
+    restart: unless-stopped
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: services/ai-service/Dockerfile
+    ports:
+      - "4003:4003"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+    restart: unless-stopped
