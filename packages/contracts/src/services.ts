@@ -1,0 +1,53 @@
+// Request/response contracts of the individual services (used between gateway and services).
+import { z } from 'zod';
+import {
+  AiPickSchema,
+  IngredientSchema,
+  MealGoalSchema,
+  ProductSchema,
+  RecipeCandidateSchema,
+} from './domain.js';
+
+export const SERVICE_NAMES = ['gateway', 'food-service', 'recipe-service', 'ai-service'] as const;
+export const ServiceNameSchema = z.enum(SERVICE_NAMES);
+export type ServiceName = z.infer<typeof ServiceNameSchema>;
+
+/** GET /health on every service. */
+export const HealthResponseSchema = z.object({
+  status: z.literal('ok'),
+  service: ServiceNameSchema,
+  version: z.string().min(1),
+  time: z.iso.datetime({ offset: true }),
+});
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+// food-service: GET /products/:barcode
+export const ProductParamsSchema = z.object({
+  barcode: z.string().regex(/^\d{8,14}$/, 'Barcode must be 8 to 14 digits'),
+});
+export type ProductParams = z.infer<typeof ProductParamsSchema>;
+export const ProductResponseSchema = ProductSchema;
+export type ProductResponse = z.infer<typeof ProductResponseSchema>;
+
+// recipe-service: POST /recipes/search
+export const RecipeSearchRequestSchema = z.object({
+  ingredients: z.array(z.string().trim().min(1)).min(1, 'At least one ingredient is required').max(50),
+  goal: MealGoalSchema,
+});
+export type RecipeSearchRequest = z.infer<typeof RecipeSearchRequestSchema>;
+export const RecipeSearchResponseSchema = z.object({
+  candidates: z.array(RecipeCandidateSchema),
+});
+export type RecipeSearchResponse = z.infer<typeof RecipeSearchResponseSchema>;
+
+// ai-service: POST /pick
+export const PickRequestSchema = z.object({
+  goal: MealGoalSchema,
+  fridgeItems: z.array(IngredientSchema).max(50),
+  candidates: z.array(RecipeCandidateSchema).min(1, 'At least one candidate is required').max(20),
+  /** Nutrition data of scanned products, if any. */
+  products: z.array(ProductSchema).max(50).default([]),
+});
+export type PickRequest = z.input<typeof PickRequestSchema>;
+export const PickResponseSchema = AiPickSchema;
+export type PickResponse = z.infer<typeof PickResponseSchema>;

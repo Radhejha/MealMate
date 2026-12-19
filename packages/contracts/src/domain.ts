@@ -1,0 +1,92 @@
+import { z } from 'zod';
+
+/** Kind of meal the user wants. */
+export const MealTypeSchema = z.enum(['breakfast', 'lunch', 'dinner', 'snack']);
+export type MealType = z.infer<typeof MealTypeSchema>;
+
+/** Something the user has in the fridge, typed in or scanned. */
+export const IngredientSchema = z.object({
+  name: z.string().trim().min(1, 'Ingredient name must not be empty').max(100),
+  quantity: z.number().positive().optional(),
+  unit: z.string().trim().min(1).max(20).optional(),
+  /** Set when the item was scanned. */
+  barcode: z
+    .string()
+    .regex(/^\d{8,14}$/, 'Barcode must be 8 to 14 digits')
+    .optional(),
+});
+export type Ingredient = z.infer<typeof IngredientSchema>;
+
+/** What the meal should look like, e.g. "lunch, about 600 kcal, at least 45 g protein". */
+export const MealGoalSchema = z
+  .object({
+    mealType: MealTypeSchema,
+    targetKcal: z.number().int().positive().max(5000),
+    maxKcal: z.number().int().positive().max(5000).optional(),
+    minProteinG: z.number().nonnegative().max(500).optional(),
+  })
+  .refine((g) => g.maxKcal === undefined || g.maxKcal >= g.targetKcal, {
+    message: 'maxKcal must be greater than or equal to targetKcal',
+    path: ['maxKcal'],
+  });
+export type MealGoal = z.infer<typeof MealGoalSchema>;
+
+/** Nutrients per 100 g. Open Food Facts data is often incomplete, so every value may be null. */
+export const NutrientsPer100gSchema = z.object({
+  energyKcal: z.number().nonnegative().nullable(),
+  proteinG: z.number().nonnegative().nullable(),
+  carbohydratesG: z.number().nonnegative().nullable(),
+  fatG: z.number().nonnegative().nullable(),
+  sugarsG: z.number().nonnegative().nullable(),
+  fiberG: z.number().nonnegative().nullable(),
+  saltG: z.number().nonnegative().nullable(),
+});
+export type NutrientsPer100g = z.infer<typeof NutrientsPer100gSchema>;
+
+export const NutriScoreSchema = z.enum(['a', 'b', 'c', 'd', 'e']);
+export type NutriScore = z.infer<typeof NutriScoreSchema>;
+
+/** A packaged product, as known from its barcode. */
+export const ProductSchema = z.object({
+  barcode: z.string().regex(/^\d{8,14}$/, 'Barcode must be 8 to 14 digits'),
+  name: z.string().min(1),
+  brand: z.string().nullable(),
+  nutrientsPer100g: NutrientsPer100gSchema,
+  nutriScore: NutriScoreSchema.nullable(),
+});
+export type Product = z.infer<typeof ProductSchema>;
+
+/** A recipe that could be cooked with (some of) the fridge items. */
+export const RecipeCandidateSchema = z.object({
+  id: z.number().int().positive(),
+  title: z.string().min(1),
+  kcal: z.number().nonnegative(),
+  proteinG: z.number().nonnegative(),
+  usedIngredients: z.array(z.string().min(1)),
+  missingIngredients: z.array(z.string().min(1)),
+});
+export type RecipeCandidate = z.infer<typeof RecipeCandidateSchema>;
+
+/** The AI's choice among the candidates. */
+export const AiPickSchema = z.object({
+  recipeId: z.number().int().positive(),
+  why: z.string().min(1).max(1000),
+  tweak: z.string().min(1).max(1000),
+});
+export type AiPick = z.infer<typeof AiPickSchema>;
+
+/** What the web app sends to the gateway. */
+export const MealPlanRequestSchema = z.object({
+  fridgeItems: z.array(IngredientSchema).min(1, 'At least one fridge item is required').max(50),
+  goal: MealGoalSchema,
+});
+export type MealPlanRequest = z.infer<typeof MealPlanRequestSchema>;
+
+/** What the gateway returns to the web app. */
+export const MealPlanResponseSchema = z.object({
+  pick: AiPickSchema,
+  candidates: z.array(RecipeCandidateSchema),
+  /** Ingredients missing for the picked recipe. */
+  shoppingList: z.array(z.string().min(1)),
+});
+export type MealPlanResponse = z.infer<typeof MealPlanResponseSchema>;
