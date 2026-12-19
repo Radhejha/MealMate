@@ -12,3 +12,4 @@ docs
 scripts
 apps
 **/*.test.ts
+**/test/fixtures

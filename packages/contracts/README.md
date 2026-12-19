@@ -12,8 +12,8 @@ The package is built to `dist/` with `tsc`. Build it before other workspaces use
 
 | File | Schemas |
 | --- | --- |
-| `src/domain.ts` | `MealType`, `Ingredient`, `MealGoal`, `NutrientsPer100g`, `NutriScore`, `Product`, `RecipeCandidate`, `AiPick`, `MealPlanRequest`, `MealPlanResponse` |
-| `src/services.ts` | `ServiceName`, `HealthResponse`, and the per-service contracts: `ProductParams`/`ProductResponse` (food-service), `RecipeSearchRequest`/`RecipeSearchResponse` (recipe-service), `PickRequest`/`PickResponse` (ai-service) |
+| `src/domain.ts` | `MealType`, `Ingredient`, `MealGoal`, `NutrientsPer100g` (values may be `null`), `NutriScore`, `Product` (with optional `quantity`), `RecipeCandidate` (kcal and protein per serving; optional `imageUrl`, `sourceUrl`, `readyInMinutes`, `servings`), `AiPick`, `MealPlanRequest`, `MealPlanResponse` (`pick` is `null` when no recipe matched; optional `message`) |
+| `src/services.ts` | `ServiceName`, `HealthResponse`, and the per-service contracts: `ProductParams`/`ProductResponse` and `ProductSearchQuery`/`ProductSearchResponse` (food-service), `RecipeSearchRequest` (optional `number`, default 5)/`RecipeSearchResponse` (recipe-service), `PickRequest`/`PickResponse` (ai-service) |
 | `src/errors.ts` | `ErrorResponse`, `ErrorCode`, `HTTP_STATUS_BY_CODE`, `createErrorResponse()`, `isErrorResponse()` |
 
 Every schema `XSchema` has a matching type `X`.
@@ -26,7 +26,22 @@ Every service returns errors in this shape, with the HTTP status from `HTTP_STAT
 { "error": { "code": "UPSTREAM_UNAVAILABLE", "message": "recipe-service is not reachable", "service": "recipe-service", "requestId": "3f1c..." } }
 ```
 
-`service` names the service where the error happened. For errors from a downstream service, that is the failing service. The codes are `VALIDATION_ERROR` (400), `NOT_FOUND` (404), `UPSTREAM_TIMEOUT` (504), `UPSTREAM_UNAVAILABLE` (503), `UPSTREAM_ERROR` (502), `CONFIG_ERROR` (500) and `INTERNAL_ERROR` (500).
+`service` names the service where the error happened. For errors from a downstream service, that is the failing service. The codes are:
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `VALIDATION_ERROR` | 400 | invalid input |
+| `NOT_FOUND` | 404 | unknown route |
+| `PRODUCT_NOT_FOUND` | 404 | Open Food Facts does not know the barcode |
+| `UPSTREAM_TIMEOUT` | 504 | a service or external API did not answer in time |
+| `UPSTREAM_UNAVAILABLE` | 503 | a service or external API is not reachable or answered 5xx |
+| `UPSTREAM_ERROR` | 502 | a service answered with an error that has no more specific code |
+| `UPSTREAM_AUTH_FAILED` | 502 | an external API rejected our API key |
+| `UPSTREAM_QUOTA_EXCEEDED` | 503 | an external API's daily quota is used up |
+| `UPSTREAM_RATE_LIMITED` | 429 | too many requests to an external API (its limit or ours) |
+| `UPSTREAM_INVALID_RESPONSE` | 502 | invalid JSON, or data that does not match the schema or contract |
+| `CONFIG_ERROR` | 500 | invalid configuration |
+| `INTERNAL_ERROR` | 500 | unexpected error |
 
 ## Scripts
 

@@ -31,7 +31,10 @@ packages/service-kit: shared Fastify setup (health, request id, errors, config, 
 
 Each service owns exactly one external API, exposes `GET /health`, validates its input and output with the shared zod schemas, uses timeouts and returns errors in one shared JSON format. Diagrams and the service table are in [docs/architecture/](docs/architecture/README.md). Design decisions are recorded as ADRs in [docs/architecture/decisions/](docs/architecture/decisions/).
 
-> **Status:** running service skeletons. The services return **placeholder data** and do not call the external APIs yet. The web app is not built yet.
+> **Status:**
+> - **recipe-service** uses the real **Spoonacular** API and **food-service** uses the real **Open Food Facts** API, each with a cache, clear error codes and a `mock` fallback ([ADR 0003](docs/architecture/decisions/0003-integration-of-external-apis.md)).
+> - **ai-service** still returns a placeholder pick.
+> - The web app is not built yet.
 
 ## Setup
 
@@ -41,10 +44,19 @@ Requirements: Node.js 20 or newer, npm, git. Optional: Docker. [Claude Code](htt
 git clone https://github.com/Radhejha/MealMate.git mealmate
 cd mealmate
 npm install
-cp .env.example .env      # optional for now; API keys are only needed once the real API calls exist
+cp .env.example .env      # then set SPOONACULAR_API_KEY (free key at https://spoonacular.com/food-api)
 ```
 
 `.env` is git-ignored. Never commit API keys. All services read the `.env` in the repository root; see [.env.example](.env.example) for every setting and its default.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `SPOONACULAR_API_KEY` | none | required while `RECIPE_SOURCE=spoonacular`; recipe-service does not start without it |
+| `RECIPE_SOURCE` | `spoonacular` | `mock` = example recipes (no key, no quota) |
+| `FOOD_SOURCE` | `openfoodfacts` | `mock` = example products (works offline) |
+| `CACHE_TTL_SECONDS` | `600` | how long Spoonacular and Open Food Facts answers are cached |
+
+Spoonacular's free plan allows 50 points per day, and one recipe search costs about 1.4 points. Repeated searches within 10 minutes come from the cache. The remaining quota is logged after every real call (`Spoonacular quota: used …, left …`). For a demo without quota, set `RECIPE_SOURCE=mock`.
 
 ## Run, test, build
 
@@ -97,21 +109,39 @@ The request in the file:
 }
 ```
 
-The answer (placeholder data, shortened):
+The answer (real recipes from Spoonacular, placeholder AI pick, shortened; the recipes can change over time):
 
 ```json
 {
-  "pick": { "recipeId": 715538, "why": "Placeholder pick: \"Chicken and Rice Bowl with Broccoli\" has 610 kcal and 48 g protein, ...", "tweak": "Placeholder tweak: ..." },
-  "candidates": [ { "id": 715538, "title": "Chicken and Rice Bowl with Broccoli", "kcal": 610, "proteinG": 48, "usedIngredients": ["chicken breast", "rice", "broccoli"], "missingIngredients": ["soy sauce", "sesame seeds"] }, "..." ],
-  "shoppingList": ["soy sauce", "sesame seeds"]
+  "pick": { "recipeId": 730914, "why": "Placeholder pick: \"Basil Infused Balsamic Oven Baked Chicken\" has 544 kcal and 56.3 g protein, ...", "tweak": "Placeholder tweak: ..." },
+  "candidates": [
+    { "id": 634434, "title": "Basil Marinated Grilled Chicken", "kcal": 309, "proteinG": 48.3, "usedIngredients": ["chicken breasts"], "missingIngredients": ["garlic", "lightly basil leaves"], "imageUrl": "https://img.spoonacular.com/recipes/634434-312x231.jpg", "sourceUrl": "https://www.foodista.com/recipe/6FPGHLSQ/basil-marinated-grilled-chicken", "readyInMinutes": 45, "servings": 8 },
+    "..."
+  ],
+  "shoppingList": ["balsamic vinegar", "m zarella cheese", "tomato"]
 }
 ```
 
-If a service is down, the gateway names it in the shared error format:
+If no recipe matches, the answer is `200` with `"pick": null`, empty lists and a `message`.
+
+Errors use one shared format, and `service` names the service where the problem is:
 
 ```json
 { "error": { "code": "UPSTREAM_UNAVAILABLE", "message": "recipe-service is not reachable at http://127.0.0.1:4002", "service": "recipe-service", "requestId": "demo-1" } }
+{ "error": { "code": "UPSTREAM_AUTH_FAILED", "message": "Spoonacular rejected the API key (HTTP 401); check SPOONACULAR_API_KEY", "service": "recipe-service", "requestId": "demo-2" } }
 ```
+
+| Code | HTTP | When |
+| --- | --- | --- |
+| `VALIDATION_ERROR` | 400 | invalid request |
+| `PRODUCT_NOT_FOUND` | 404 | unknown barcode (`/products/:barcode`; skipped in `/meal-plan`) |
+| `UPSTREAM_RATE_LIMITED` | 429 | too many requests to Spoonacular / Open Food Facts |
+| `UPSTREAM_AUTH_FAILED` | 502 | Spoonacular rejected the API key |
+| `UPSTREAM_INVALID_RESPONSE` | 502 | an API or service answered with invalid data |
+| `UPSTREAM_ERROR` | 502 | a service answered with another error |
+| `UPSTREAM_QUOTA_EXCEEDED` | 503 | Spoonacular's daily quota is used up |
+| `UPSTREAM_UNAVAILABLE` | 503 | a service or API is not reachable |
+| `UPSTREAM_TIMEOUT` | 504 | a service or API is too slow |
 
 The `x-request-id` header is optional. It is returned in the response and appears in the log lines of every service that handled the request.
 
@@ -121,7 +151,7 @@ The `x-request-id` header is optional. It is returned in the response and appear
 Invoke-RestMethod -Method Post -Uri http://localhost:4000/meal-plan -ContentType "application/json" -InFile docs/examples/meal-plan-request.json
 ```
 
-The individual services can be called directly too, for example `curl http://localhost:4001/products/3017620422003`. All endpoints are listed in [docs/architecture/](docs/architecture/README.md#services).
+The individual services can be called directly too, for example `curl http://localhost:4001/products/20047559` (a real product from Open Food Facts) or `curl "http://localhost:4001/products/search?q=skyr"` (find products by name, max 5). All endpoints are listed in [docs/architecture/](docs/architecture/README.md#services).
 
 ## How the AI collaboration is logged
 

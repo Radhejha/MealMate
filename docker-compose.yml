@@ -17,6 +17,8 @@ services:
       FOOD_SERVICE_URL: http://food-service:4001
       RECIPE_SERVICE_URL: http://recipe-service:4002
       AI_SERVICE_URL: http://ai-service:4003
+      DOWNSTREAM_TIMEOUT_MS: ${DOWNSTREAM_TIMEOUT_MS:-8000}
+      AI_SERVICE_TIMEOUT_MS: ${AI_SERVICE_TIMEOUT_MS:-15000}
     depends_on:
       food-service:
         condition: service_healthy
@@ -34,6 +36,10 @@ services:
       - "4001:4001"
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      FOOD_SOURCE: ${FOOD_SOURCE:-openfoodfacts}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-600}
+      OFF_USER_AGENT: ${OFF_USER_AGENT:-MealMate/0.1 (university student project)}
+      OFF_TIMEOUT_MS: ${OFF_TIMEOUT_MS:-6000}
     restart: unless-stopped
 
   recipe-service:
@@ -44,7 +50,10 @@ services:
       - "4002:4002"
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      RECIPE_SOURCE: ${RECIPE_SOURCE:-spoonacular}
       SPOONACULAR_API_KEY: ${SPOONACULAR_API_KEY:-}
+      SPOONACULAR_TIMEOUT_MS: ${SPOONACULAR_TIMEOUT_MS:-6000}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-600}
     restart: unless-stopped
 
   ai-service:

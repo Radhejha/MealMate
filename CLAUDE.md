@@ -27,9 +27,19 @@ packages/contracts:   shared zod schemas + types + ErrorResponse (used by all of
 packages/service-kit: shared Fastify setup: /health, x-request-id, error handler, zod config, callService with timeouts
 ```
 
-Current state: the services run and return **placeholder data**. Next: real calls to Open Food Facts, Spoonacular and Gemini (one service at a time), then the web app.
+Current state:
+- recipe-service calls **Spoonacular** and food-service calls **Open Food Facts**, both with a zod-validated mapping, a TTL cache and a `mock` fallback ([ADR 0003](docs/architecture/decisions/0003-integration-of-external-apis.md)).
+- ai-service still returns a placeholder pick.
+- Next: Gemini in ai-service, then the web app.
 
 A new service or route follows the existing pattern: `src/config.ts` (zod schema with `baseConfigShape`), `src/app.ts` (`buildApp(config)` with `createService`, `parseInput`/`parseOutput`), `src/server.ts` (`loadConfigOrExit` + `startService`), `src/dev.ts` (pretty logs), `src/app.test.ts` (vitest with `app.inject`). Downstream calls go through `callService`.
+
+External APIs (ADR 0003): one client file per API in the owning service (e.g. `src/spoonacular.ts`, `src/openfoodfacts.ts`) with:
+- a zod schema of the external response (only the fields used), a mapping to the contracts, and the call via `fetchExternal` (timeout, error-code mapping, `secrets`);
+- keys only in headers;
+- a `TtlCache` around real calls, and a `*_SOURCE=mock` switch.
+
+Tests never call real APIs. They use recorded fixtures in `services/*/test/fixtures/` and `vi.stubGlobal('fetch', ...)`. **Spoonacular quota is small (50 points/day, ~1.4 per search): keep real calls to a minimum and say how many you made.**
 
 ## Folder map
 
@@ -79,7 +89,7 @@ Dev logs are pretty-printed with pino-pretty (`src/dev.ts` in each service sets 
 | Service | Port | Endpoints |
 | --- | --- | --- |
 | gateway | 4000 | `GET /health`, `POST /meal-plan` |
-| food-service | 4001 | `GET /health`, `GET /products/:barcode` (`00000000` → 404) |
+| food-service | 4001 | `GET /health`, `GET /products/:barcode` (unknown → `404 PRODUCT_NOT_FOUND`), `GET /products/search?q=` |
 | recipe-service | 4002 | `GET /health`, `POST /recipes/search` |
 | ai-service | 4003 | `GET /health`, `POST /pick` |
 
@@ -89,7 +99,7 @@ curl -X POST http://localhost:4000/meal-plan -H "content-type: application/json"
   --data-binary @docs/examples/meal-plan-request.json
 ```
 
-On Windows PowerShell use `curl.exe` (not the `curl` alias), on one line. Errors always have the shape `{ "error": { "code", "message", "service", "requestId" } }`; for a failing downstream service, `service` names it (503/504/502).
+On Windows PowerShell use `curl.exe` (not the `curl` alias), on one line. `RECIPE_SOURCE=mock` / `FOOD_SOURCE=mock` (in `.env` or the environment) switch to example data without key, quota or network. Errors always have the shape `{ "error": { "code", "message", "service", "requestId" } }`; for a failing downstream service, `service` names it (503/504/502).
 
 ## AI collaboration logging
 
