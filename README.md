@@ -12,6 +12,9 @@ It is a university project for the course *From Coding to Composing: Mash-Up Eng
 | [Spoonacular](https://spoonacular.com/food-api) | Recipes that fit the ingredients and the meal goal |
 | [Google Gemini](https://ai.google.dev/) | AI pick, short explanation and a tweak |
 
+<!-- Screenshot placeholder: replace with a real screenshot of http://localhost:5173 after a search, e.g. docs/images/web-app.png -->
+> **Screenshot:** _coming soon_ (`docs/images/web-app.png`: the result page with the pick card and the open "Under the hood" panel).
+
 ## Quick start without API keys
 
 For graders and first-time users: this runs the whole system with example data. It needs no API keys, no `.env` file and no network access to the external APIs. Node.js 20 or newer is required.
@@ -23,7 +26,9 @@ npm install
 npm run dev:mock
 ```
 
-`npm run dev:mock` starts all four services with `RECIPE_SOURCE=mock`, `FOOD_SOURCE=mock` and `AI_SOURCE=mock`. These settings override any values in `.env`, and it works the same in Windows cmd, PowerShell, macOS and Linux. In a second terminal:
+`npm run dev:mock` starts the web app and all four services with `RECIPE_SOURCE=mock`, `FOOD_SOURCE=mock` and `AI_SOURCE=mock`. These settings override any values in `.env`, and it works the same in Windows cmd, PowerShell, macOS and Linux.
+
+Then open **http://localhost:5173**. Add a few items (for example "chicken breast", "rice" and the barcode `20047559`), keep the default goal and press **Find my meal**. Or, in a second terminal, call the gateway directly:
 
 ```bash
 curl -X POST http://localhost:4000/meal-plan -H "content-type: application/json" --data-binary @docs/examples/meal-plan-request.json
@@ -42,7 +47,7 @@ GitHub (private): <https://github.com/Radhejha/MealMate>
 npm workspaces monorepo, TypeScript everywhere, Fastify services, shared zod contracts.
 
 ```
-apps/web (planned) ──>  services/gateway :4000  (orchestrator / BFF)
+apps/web :5173 ──/api──>  services/gateway :4000  (orchestrator / BFF; the web app talks only to it)
                             ├──> services/recipe-service :4002  ──> Spoonacular
                             ├──> services/food-service   :4001  ──> Open Food Facts
                             └──> services/ai-service     :4003  ──> Google Gemini
@@ -56,7 +61,8 @@ Each service owns exactly one external API, exposes `GET /health`, validates its
 > - **recipe-service** uses the real **Spoonacular** API and **food-service** uses the real **Open Food Facts** API, each with a cache, clear error codes and a `mock` fallback ([ADR 0003](docs/architecture/decisions/0003-integration-of-external-apis.md)).
 > - **ai-service** uses **Google Gemini** with structured output. The AI only chooses the recipe and writes the explanation and the tweak, and every answer is validated. Invalid answers are retried once, then a rule-based pick is used ([ADR 0004](docs/architecture/decisions/0004-llm-integration-in-ai-service.md)).
 > - The **gateway** calls recipes and products in parallel and still answers when Open Food Facts or Gemini fail. Every plan has a `meta` block with timings and data sources ([ADR 0005](docs/architecture/decisions/0005-parallel-orchestration-and-graceful-degradation.md)).
-> - The web app is not built yet.
+> - The **web app** (`apps/web`, React + Vite + Tailwind) talks only to the gateway, through `/api` (Vite dev proxy, or nginx in Docker). It shows the pick with an "AI pick" or "Fallback pick" badge, the shopping list, the product nutrition and an "Under the hood" panel with the `meta` block ([ADR 0006](docs/architecture/decisions/0006-web-app-talks-only-to-the-gateway.md), [apps/web](apps/web/README.md)).
+> - Check-In II live demo: [docs/checkin2/demo-script.md](docs/checkin2/demo-script.md).
 
 ## Setup
 
@@ -87,21 +93,23 @@ Spoonacular's free plan allows 50 points per day, and one recipe search costs ab
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Builds the shared packages, then starts all four services with automatic restart and readable logs, each line marked `[gateway]`, `[food]`, `[recipe]` or `[ai]` |
+| `npm run dev` | Builds the shared packages, then starts the four services and the web app with automatic restart and readable logs, each line marked `[gateway]`, `[food]`, `[recipe]`, `[ai]` or `[web]`. Open http://localhost:5173 |
 | `npm run dev:mock` | Same, but every service uses example data: no keys, no quota ([Quick start](#quick-start-without-api-keys)) |
-| `npm run dev:gateway`, `dev:food`, `dev:recipe`, `dev:ai` | Starts one service on its own, e.g. to stop one during a demo and show how the gateway reacts |
-| `npm test` | Runs all tests (vitest) with one summary |
-| `npm run build` | Compiles contracts → service-kit → services to `dist/` |
+| `npm run dev:demo` | Like `npm run dev`, but one stopped service does not stop the others: for the live demo of the fallback ([demo script](docs/checkin2/demo-script.md)) |
+| `npm run dev:gateway`, `dev:food`, `dev:recipe`, `dev:ai`, `dev:web` | Starts one service on its own, e.g. to stop one during a demo and show how the gateway reacts |
+| `npm test` | Runs all tests (vitest, the web app with React Testing Library) with one summary |
+| `npm run build` | Compiles contracts → service-kit → services to `dist/`, then builds the web app (`apps/web/dist`) |
 | `npm run typecheck` | Type-checks every workspace |
 
 | Service | URL |
 | --- | --- |
+| web app | http://localhost:5173 (calls the gateway through `/api`) |
 | gateway | http://localhost:4000 |
 | food-service | http://localhost:4001 |
 | recipe-service | http://localhost:4002 |
 | ai-service | http://localhost:4003 |
 
-**With Docker (optional):** `docker compose up --build` starts the same four services in containers on the same ports, and `docker compose down` stops them. API keys are taken from `.env`. Without keys: `RECIPE_SOURCE=mock FOOD_SOURCE=mock AI_SOURCE=mock docker compose up --build` (in bash; in PowerShell, set the three variables with `$env:...` first).
+**With Docker (optional):** `docker compose up --build` starts the web app (nginx, port 5173, `/api` proxied to the gateway) and the four services in containers on the same ports, and `docker compose down` stops them. API keys are taken from `.env`. Without keys: `RECIPE_SOURCE=mock FOOD_SOURCE=mock AI_SOURCE=mock docker compose up --build` (in bash; in PowerShell, set the three variables with `$env:...` first).
 
 ## Calling the services
 

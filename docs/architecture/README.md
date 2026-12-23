@@ -1,22 +1,22 @@
 # Architecture
 
-MealMate is a set of small services. The web app talks only to the **gateway**. The gateway calls three services, and each of them owns exactly one external API. All request and response shapes are zod schemas in [`packages/contracts`](../../packages/contracts/). Health route, request id, error format, config loading and timeouts come from [`packages/service-kit`](../../packages/service-kit/).
+MealMate is a set of small services. The web app talks only to the **gateway** (backend-for-frontend, [ADR 0006](decisions/0006-web-app-talks-only-to-the-gateway.md)). The gateway calls three services, and each of them owns exactly one external API. All request and response shapes are zod schemas in [`packages/contracts`](../../packages/contracts/). Health route, request id, error format, config loading and timeouts come from [`packages/service-kit`](../../packages/service-kit/).
 
 Status:
 - **recipe-service** calls **Spoonacular** and **food-service** calls **Open Food Facts**. Each has a TTL cache and a `mock` fallback; see [ADR 0003](decisions/0003-integration-of-external-apis.md).
 - **ai-service** calls **Google Gemini** with structured output, validates the answer, retries once and falls back to a rule-based pick; see [ADR 0004](decisions/0004-llm-integration-in-ai-service.md).
 - The **gateway** calls recipe-service and food-service in parallel, degrades gracefully when food-service or ai-service fails, and adds a `meta` block with timings and data sources; see [ADR 0005](decisions/0005-parallel-orchestration-and-graceful-degradation.md).
-- The web app does not exist yet.
+- The **web app** (`apps/web`, React + Vite) calls only `/api/*` on its own origin. The Vite dev proxy (development) or nginx (Docker) forwards these calls to the gateway, so no CORS is needed. For product suggestions and barcode lookups, the gateway forwards to food-service.
 
 ## Components
 
 ```mermaid
 flowchart LR
-    user([User]) --> web["apps/web<br/>React + Vite<br/>:5173"]
-    web -->|"POST /meal-plan"| gateway["gateway<br/>orchestrator / BFF<br/>:4000"]
+    user([User]) -->|browser| web["apps/web<br/>React + Vite<br/>:5173"]
+    web -->|"/api/* only<br/>(Vite proxy / nginx)<br/>POST /meal-plan<br/>GET /products/search, /products/:barcode"| gateway["gateway<br/>orchestrator / BFF<br/>:4000"]
 
     gateway -->|"POST /recipes/search"| recipe["recipe-service<br/>:4002"]
-    gateway -->|"GET /products/:barcode"| food["food-service<br/>:4001"]
+    gateway -->|"GET /products/:barcode<br/>GET /products/search"| food["food-service<br/>:4001"]
     gateway -->|"POST /pick"| ai["ai-service<br/>:4003"]
 
     recipe -->|"GET /recipes/complexSearch<br/>x-api-key header"| spoon[("Spoonacular API")]
@@ -28,6 +28,7 @@ flowchart LR
     prompts[/"prompts/pick-v1.md<br/>versioned prompt"/]
     prompts -.-> ai
     contracts -.-> gateway & recipe & food & ai & web
+    web x-.-x|"never"| recipe
     kit -.-> gateway & recipe & food & ai
 ```
 
@@ -35,7 +36,7 @@ flowchart LR
 
 | Service | Port | Endpoints | External API it owns | Config |
 | --- | --- | --- | --- | --- |
-| `apps/web` (planned) | 5173 | UI | none (talks only to the gateway) | n/a |
+| `apps/web` | 5173 | the single page (dev: Vite, Docker: nginx); `/api/*` → gateway | none (talks only to the gateway, ADR 0006) | `GATEWAY_URL` for the Vite proxy (default `http://127.0.0.1:4000`) |
 | `services/gateway` | 4000 | `GET /health`, `POST /meal-plan`, `GET /products/search?q=`, `GET /products/:barcode` (forwarded to food-service) | none (orchestrates the services below; rule-based fallback pick) | `FOOD_SERVICE_URL`, `RECIPE_SERVICE_URL`, `AI_SERVICE_URL`, `DOWNSTREAM_TIMEOUT_MS` (8000), `AI_SERVICE_TIMEOUT_MS` (30000) |
 | `services/food-service` | 4001 | `GET /health`, `GET /products/:barcode`, `GET /products/search?q=` (max 5) | Open Food Facts (API v2 + search API) | `FOOD_SOURCE` (openfoodfacts / mock), `OFF_USER_AGENT`, `OFF_TIMEOUT_MS` (6000), `OFF_PRODUCT_RATE_LIMIT_PER_MIN` (100), `OFF_SEARCH_RATE_LIMIT_PER_MIN` (10), `CACHE_TTL_SECONDS` (600) |
 | `services/recipe-service` | 4002 | `GET /health`, `POST /recipes/search` | Spoonacular (`complexSearch`) | `RECIPE_SOURCE` (spoonacular / mock), `SPOONACULAR_API_KEY` (required for spoonacular), `SPOONACULAR_TIMEOUT_MS` (6000), `CACHE_TTL_SECONDS` (600) |
@@ -132,3 +133,4 @@ Architecture Decision Records are in [decisions/](decisions/):
 - [ADR 0003: Integration of external APIs](decisions/0003-integration-of-external-apis.md)
 - [ADR 0004: LLM integration in ai-service](decisions/0004-llm-integration-in-ai-service.md)
 - [ADR 0005: Parallel orchestration and graceful degradation in the gateway](decisions/0005-parallel-orchestration-and-graceful-degradation.md)
+- [ADR 0006: The web app talks only to the gateway (BFF)](decisions/0006-web-app-talks-only-to-the-gateway.md)

@@ -18,6 +18,7 @@
     "predev": "npm run build:packages",
     "dev": "concurrently --names gateway,food,recipe,ai,web --prefix-colors cyan.bold,green.bold,yellow.bold,magenta.bold,blue.bold --prefix \"[{name}]\" --kill-others-on-fail \"npm run dev -w @mealmate/gateway\" \"npm run dev -w @mealmate/food-service\" \"npm run dev -w @mealmate/recipe-service\" \"npm run dev -w @mealmate/ai-service\" \"npm run dev -w @mealmate/web\"",
     "dev:mock": "npm run build:packages && concurrently --names gateway,food,recipe,ai,web --prefix-colors cyan.bold,green.bold,yellow.bold,magenta.bold,blue.bold --prefix \"[{name}]\" --kill-others-on-fail \"npm run dev:mock -w @mealmate/gateway\" \"npm run dev:mock -w @mealmate/food-service\" \"npm run dev:mock -w @mealmate/recipe-service\" \"npm run dev:mock -w @mealmate/ai-service\" \"npm run dev -w @mealmate/web\"",
+    "dev:demo": "npm run build:packages && concurrently --names gateway,food,recipe,ai,web --prefix-colors cyan.bold,green.bold,yellow.bold,magenta.bold,blue.bold --prefix \"[{name}]\" \"npm run dev -w @mealmate/gateway\" \"npm run dev -w @mealmate/food-service\" \"npm run dev -w @mealmate/recipe-service\" \"npm run dev -w @mealmate/ai-service\" \"npm run dev -w @mealmate/web\"",
     "dev:gateway": "npm run build:packages && npm run dev -w @mealmate/gateway",
     "dev:food": "npm run build:packages && npm run dev -w @mealmate/food-service",
     "dev:recipe": "npm run build:packages && npm run dev -w @mealmate/recipe-service",
