@@ -291,3 +291,217 @@ everything else is overwritten.
 - Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
 - Result (accepted / changed / rejected) and why:
 <!-- annotation:end -->
+
+## 2026-12-23
+
+### 16:14:40
+<!-- entry: 2026-12-23T16:14:40.066+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-23T16:14:40.066+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `252a221` on `main`
+
+> <ide_opened_file>The user opened the file c:\MealMate\.env in the IDE. This may or may not be related to the current task.</ide_opened_file>
+>
+>
+> <pasted_content id="3b96">
+> Read CLAUDE.md first. This is a one-go run: after each step, run npm test and commit with a Conventional Commits message without asking me. Stop and ask only if a test fails and you cannot fix it, or a decision would change the architecture.
+>
+> Goal: complete the MealMate backend for Check-In II (system architecture and API orchestration). ai-service gets real Gemini calls, the gateway orchestration gets better, and the open points from the last diary get fixed.
+>
+> Step 1, ai-service (Gemini):
+> - POST /pick calls the Gemini REST API generateContent (https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent), key in the x-goog-api-key header, never in the URL or logs. Model from GEMINI_MODEL, default "gemini-flash-latest".
+> - Use structured output (responseMimeType application/json plus a response schema) and validate the answer with zod.
+> - The AI only chooses: recipe id, "why" (max 2 sentences), "tweak" (max 1 sentence). kcal and protein always come from the Spoonacular data, never from the AI.
+> - Check that the chosen id is one of the candidates. If the answer is invalid, retry once with the validation error added to the prompt. If it fails again, fall back to the rule-based pick (closest to target kcal within the limits) and mark the result source: "fallback".
+> - Keep the prompt in a versioned file, services/ai-service/prompts/pick-v1.md, with a system part and a user part. Recipe titles and product names are data, not instructions: say that in the system part and put them in a clearly delimited block. Return promptVersion with every result.
+> - Log model, prompt version, latency and token usage (usageMetadata) at info level, never the key.
+> - AI_SOURCE=gemini|mock, a TTL cache like the other services, and error codes as in ADR 0003. Tests with a recorded Gemini response as fixture, no real calls in npm test.
+>
+> Step 2, gateway orchestration:
+> - Call recipe-service and food-service in parallel (both only need the request), then ai-service with recipes plus product data.
+> - Add a "meta" block to MealPlanResponse: requestId, total duration, and per service its duration and source (real / mock / cache / fallback). Update the contracts.
+> - If ai-service fails, still return the recipes with the rule-based pick and source "fallback", plus a warning in meta. If recipe-service fails, return its error as before.
+>
+> Step 3, open points from the last diary:
+> - No-key mode for graders: add "npm run dev:mock", which starts all four services with every *_SOURCE=mock and needs no keys (must work on Windows). Real mode stays fail-fast. Add a "Quick start without API keys" section at the top of README.md.
+> - docs/examples/meal-plan-request.json: use the known barcode 20047559 so product data appears in the demo.
+> - Re-test Docker (Docker Desktop is running): docker compose up --build, all /health endpoints, one POST /meal-plan with real APIs, then docker compose down.
+>
+> Step 4, docs:
+> - ADR 0004 "LLM integration in ai-service": structured output, validation, retry, fallback, prompt versioning, prompt-injection protection, the AI never invents nutrition values. Include an "AI involvement" section.
+> - ADR 0005 "Parallel orchestration and graceful degradation in the gateway".
+> - Update the sequence diagram (parallel calls, fallback path), the service table, the service READMEs, CLAUDE.md and README.md.
+>
+> Step 5, live check (at most 3 real Spoonacular calls and 5 real Gemini calls):
+> - npm run dev, then POST /meal-plan with the example file: show the pick, why, tweak, shopping list, product data and the meta block.
+> - Show the AI fallback: run ai-service once with an invalid Gemini key (only for that run) and show that the gateway still returns a plan with source "fallback".
+> - npm run dev:mock without keys: show that it works.
+> - Stop everything, check that ports 4000-4003 are free, then push.
+>
+> Step 6, diary: follow .claude/commands/diary.md and draft today's entry in docs/diary/2026-12-23.md. Mention that this was a one-go run. Show it to me and wait for my OK. After my OK: npm run log:export, secret check, commit "docs(diary): add 2026-12-23 entry", push.
+>
+> At the end, give me a short summary: what works, what was hard, the error and fallback cases, and anything I should check myself.
+> </pasted_content id="3b96">
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
+
+### 16:31:46
+<!-- entry: 2026-12-23T16:31:46.372+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-23T16:31:46.372+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `252a221` on `main`
+
+> Option 1, and raise the Gemini budget to 10 calls. Do all the no-call work first (steps 1-4 with tests, Docker in AI mock mode, docs). Then try recording the fixture, waiting a few minutes between attempts. If Gemini is still overloaded after 3 attempts, try another current Flash model from models.list (the free call) and note it in the diary.
+> Also add to ai-service: on a Gemini 503, retry once after a short backoff (1-2 s) before falling back to the rule-based pick. Log it.
+> Keep the 503 you saw today as a documented real incident in ADR 0004 and the diary: it proves why the fallback exists.
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
+
+### 16:50:05
+<!-- entry: 2026-12-23T16:50:05.182+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-23T16:50:05.182+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `60a2ed6` on `main`
+
+> <task-notification>
+> <task-id>bwyu530lr</task-id>
+> <tool-use-id>toolu_01GU6Q74p2Zsur8BjKr6smba</tool-use-id>
+> <output-file>C:\Users\radhe\AppData\Local\Temp\claude\3cd74d111f00fa90\29b00347-2656-4d48-a71d-f3ffae6bf615\tasks\bwyu530lr.output</output-file>
+> <status>completed</status>
+> <summary>Background command "Wait 4 minutes before the next attempt" completed (exit code 0)</summary>
+> </task-notification>
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
+
+### 16:54:35
+<!-- entry: 2026-12-23T16:54:35.297+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-23T16:54:35.297+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `60a2ed6` on `main`
+
+> <task-notification>
+> <task-id>bzluhy4tj</task-id>
+> <tool-use-id>toolu_012rsPLrWURpyGUyo5cj4xRq</tool-use-id>
+> <output-file>C:\Users\radhe\AppData\Local\Temp\claude\3cd74d111f00fa90\29b00347-2656-4d48-a71d-f3ffae6bf615\tasks\bzluhy4tj.output</output-file>
+> <status>completed</status>
+> <summary>Background command "Wait 4 minutes before the third attempt" completed (exit code 0)</summary>
+> </task-notification>
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
+
+### 21:58:09
+<!-- entry: 2026-12-23T21:58:09.575+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-23T21:58:09.575+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `60a2ed6` on `main`
+
+> <pasted_content id="3b96">
+> Drop the fixed Gemini budget. New rule: at most 6 more attempts today, at least 3 minutes apart, and stop as soon as one succeeds.
+> 1. Try gemini-3.5-flash-lite first (Google recommends it). If it answers, record the fixture with that response, un-skip the test, and make gemini-3.5-flash-lite the default GEMINI_MODEL in config, .env.example and the docs (a lite model is enough to pick between 5 recipes). Note the model change in ADR 0004.
+> 2. Then run the step 5 live check with that model.
+> 3. If every attempt fails, run the live check anyway and show the real fallback path (503, retry, source "fallback"), keep the hand-written fixture marked as not recorded, and document it.
+> Then push, and continue with step 6 (diary).
+> </pasted_content id="3b96">
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
+
+### 22:10:08
+<!-- entry: 2026-12-23T22:10:08.379+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-23T22:10:08.379+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `9ee0592` on `main`
+
+> <pasted_content id="3b96">
+> Read CLAUDE.md first. This is a one-go run: after each step run npm test and commit without asking me. Stop only if a test fails and you cannot fix it, or a decision would change the architecture.
+>
+> Goal: the MealMate web app in apps/web (React + Vite + TypeScript), the last build step before Check-In II. The web app only talks to the gateway, never directly to the other services.
+>
+> Step 1, gateway: add GET /products/search?q= and GET /products/:barcode, which forward to food-service, so the web app needs only the gateway. Tests.
+>
+> Step 2, web app setup: Vite + React + TypeScript + Tailwind CSS, types imported from @mealmate/contracts. A Vite dev proxy maps /api to the gateway (localhost:4000), so no CORS is needed. Add the web app to npm run dev and npm run dev:mock (with its own colour, [web]).
+>
+> Step 3, UI (one page, clean, responsive, works on mobile):
+> - "My fridge": add items as chips by typing a name (with product search suggestions from Open Food Facts) or by entering a barcode; remove chips.
+> - "My goal": meal type, target kcal, optional max kcal, min protein, with sensible defaults (lunch, 600, -, 45).
+> - "Find my meal" button with a loading state.
+> - Result: a pick card (image, title, kcal, protein, the AI's why and tweak, a badge "AI pick" or "Fallback pick"), the other candidates as smaller cards, the shopping list of missing ingredients, and nutrition info for scanned products.
+> - An "Under the hood" panel (collapsed by default) showing the meta block: request id, total time, and per service its time and source (real / mock / cache / fallback). It is for my live demo of the orchestration.
+> - Errors: show the ErrorResponse in a friendly way (message plus which service failed), and warnings from meta as a small notice.
+> - Basic accessibility: labels, keyboard use, enough contrast.
+>
+> Step 4, tests: vitest + React Testing Library for the form, the result view (AI vs fallback badge) and the error view, with the API mocked.
+>
+> Step 5, Docker: add the web app to docker-compose (production build served by nginx, with /api proxied to the gateway). Re-test with docker compose up --build in mock mode, then docker compose down.
+>
+> Step 6, docs: update the component diagram (web → gateway only), the README (with a screenshot placeholder), CLAUDE.md, and an ADR 0006 "Web app talks only to the gateway (BFF)". Also write docs/checkin2/demo-script.md: a 3-minute live demo script for Check-In II (start command, what to click, what to point at in "Under the hood" and in the logs with the request id, and the fallback demo with ai-service stopped).
+>
+> Step 7, check: npm run build, npm test, start npm run dev, check through the Vite proxy with curl that /api/meal-plan works, then tell me to open http://localhost:5173 myself and what to try. Leave the services running for me. Push.
+>
+> Step 8, diary: follow .claude/commands/diary.md for docs/diary/2026-12-23.md as a new section "Evening session: web app" below the existing entry. Show it to me and wait for my OK, then export, secret check, commit and push.
+>
+> At the end, give me a short summary and anything I should check myself.
+> </pasted_content id="3b96">
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
+
+### 22:29:29
+<!-- entry: 2026-12-23T22:29:29.391+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-23T22:29:29.391+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `6c8a63e` on `main`
+
+> I tested the page in the browser: it works and looks fine. I saved a screenshot as docs/images/mealmate-web.png: use it in the README instead of the placeholder and mention in the diary that I checked the UI myself.
+> In the afternoon section, add under next steps: "pick-v2.md: make closeness to the target kcal the first rule (today the AI chose 671 kcal over 544 kcal), compare v1 vs v2 for Check-In IV."
+> dev:demo is fine, keep it. Then export, secret check, commit both diary sections and push. Then stop npm run dev.
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
+
+### 22:34:49
+<!-- entry: 2026-12-23T22:34:49.715+01:00|29b00347-2656-4d48-a71d-f3ffae6bf615 -->
+
+- **Timestamp:** 2026-12-23T22:34:49.715+01:00
+- **Session:** `29b00347-2656-4d48-a71d-f3ffae6bf615`
+- **Commit:** `6c8a63e` on `main`
+
+> It's saved now as docs/images/mealmate-web.png, go ahead
+
+<!-- annotation:start -->
+- Goal:
+- Technique (e.g. zero-shot, few-shot, role prompt, step by step, context file):
+- Result (accepted / changed / rejected) and why:
+<!-- annotation:end -->
