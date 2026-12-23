@@ -1,0 +1,39 @@
+{
+  "_recorded": {
+    "date": "2026-12-23",
+    "url": "POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+    "status": 200,
+    "note": "input = pick-request.json, prompt pick-v1, thinkingBudget 512"
+  },
+  "body": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\n  \"recipeId\": \"649036\",\n  \"why\": \"This recipe hits your protein requirement and uses your rice and chicken from the fridge. It is also close to your target calories.\",\n  \"tweak\": \"Add a handful of broccoli from your fridge for extra volume and nutrients.\"\n}",
+              "thoughtSignature": "EqQBCqEBAVjVB3vl6yImquk8vI0znIW+9cseocR86sf5tcLRmZii7RkJ3P/rb0BATPIG2/wOYlt0BeMsy4YICccjrIH5tFD3YdiuUwEp4GPeA3g7c6mN6vB2CkinKjFjBtgA8jBdjLnLS+l13ZFh7ICkxS/auCFwgWoAKjBBYgMTItCQqqzldO0FITWrl/7jI6QFstTZsPmtggnauwqZBpFImv8zO2A="
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 1193,
+      "candidatesTokenCount": 69,
+      "totalTokenCount": 1262,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1193
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "responseId": "7DUsa_qhIJHOvdIP7tu2uAo"
+  }
+}

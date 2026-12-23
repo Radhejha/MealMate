@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiPickSchema, DATA_SOURCE_HEADER, ErrorResponseSchema, HealthResponseSchema } from '@mealmate/contracts';
 import { loadConfig } from '@mealmate/service-kit';
@@ -51,7 +51,7 @@ describe('ai-service config', () => {
   it('requires GEMINI_API_KEY when AI_SOURCE=gemini, but not for mock', () => {
     expect(() => loadConfig('ai-service', ConfigSchema, { AI_SOURCE: 'gemini' })).toThrow(/GEMINI_API_KEY/);
     expect(loadConfig('ai-service', ConfigSchema, { AI_SOURCE: 'mock' }).AI_SOURCE).toBe('mock');
-    expect(loadConfig('ai-service', ConfigSchema, { GEMINI_API_KEY: 'x' }).GEMINI_MODEL).toBe('gemini-flash-latest');
+    expect(loadConfig('ai-service', ConfigSchema, { GEMINI_API_KEY: 'x' }).GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
   });
 });
 
@@ -95,7 +95,7 @@ describe('ai-service, AI_SOURCE=gemini', () => {
     });
 
     const [url, init] = mock.mock.calls[0] as unknown as [URL, RequestInit];
-    expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent');
+    expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
     expect(String(url)).not.toContain(TEST_KEY);
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe(TEST_KEY);
     const body = sentBody(mock);
@@ -207,7 +207,7 @@ describe('ai-service, AI_SOURCE=gemini', () => {
   });
 });
 
-describe.runIf(existsSync(fixture('gemini-generatecontent.json')))('recorded Gemini response', () => {
+describe('recorded Gemini response (gemini-3.5-flash-lite, 2026-12-23)', () => {
   it('is accepted and gives a valid pick', async () => {
     const recorded = JSON.parse(readFileSync(fixture('gemini-generatecontent.json'), 'utf8'));
     stubGemini(json(recorded.body));
@@ -216,6 +216,10 @@ describe.runIf(existsSync(fixture('gemini-generatecontent.json')))('recorded Gem
     const p = AiPickSchema.parse(res.json());
     expect(p.source).toBe('gemini');
     expect(ids).toContain(p.recipeId);
+    // what the model actually answered on 2026-12-23
+    expect(p).toMatchObject({ recipeId: 649036, promptVersion: 'pick-v1' });
+    expect(p.why).toMatch(/rice and chicken/);
+    expect(res.headers[DATA_SOURCE_HEADER]).toBe('real');
   });
 });
 

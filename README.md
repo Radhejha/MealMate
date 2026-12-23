@@ -75,7 +75,7 @@ cp .env.example .env      # then set SPOONACULAR_API_KEY and GEMINI_API_KEY (see
 | --- | --- | --- |
 | `SPOONACULAR_API_KEY` | none | required while `RECIPE_SOURCE=spoonacular`; recipe-service does not start without it |
 | `GEMINI_API_KEY` | none | required while `AI_SOURCE=gemini`; free key at https://aistudio.google.com/apikey |
-| `GEMINI_MODEL` | `gemini-flash-latest` | Gemini model for the AI pick |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model for the AI pick |
 | `RECIPE_SOURCE` | `spoonacular` | `mock` = example recipes (no key, no quota) |
 | `FOOD_SOURCE` | `openfoodfacts` | `mock` = example products (works offline) |
 | `AI_SOURCE` | `gemini` | `mock` = rule-based pick (no key) |

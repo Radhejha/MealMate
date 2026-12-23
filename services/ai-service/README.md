@@ -34,7 +34,7 @@ Valid AI picks are cached (`CACHE_TTL_SECONDS`). The key includes the model, the
 | --- | --- | --- |
 | `AI_SOURCE` | `gemini` | `mock` = rule-based pick, no key |
 | `GEMINI_API_KEY` | none | required when `AI_SOURCE=gemini`; the service does not start without it |
-| `GEMINI_MODEL` | `gemini-flash-latest` | any Gemini model id; an unknown one gives `CONFIG_ERROR` |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | any Gemini model id; an unknown one gives `CONFIG_ERROR` |
 | `GEMINI_TIMEOUT_MS` | `12000` | per Gemini call (at most 2 calls plus the backoff, which stays below the gateway's 30 s) |
 | `GEMINI_THINKING_BUDGET` | `512` | max thinking tokens per answer; `-1` = model default |
 | `GEMINI_RETRY_BACKOFF_MS` | `1500` | wait before retrying after a 503 |

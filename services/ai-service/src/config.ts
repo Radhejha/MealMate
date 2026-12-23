@@ -9,7 +9,8 @@ export const ConfigSchema = z
     /** "gemini" = real LLM (default), "mock" = rule-based pick with example text (no key needed). */
     AI_SOURCE: z.enum(['gemini', 'mock']).default('gemini'),
     GEMINI_API_KEY: z.string().optional(),
-    GEMINI_MODEL: z.string().min(1).default('gemini-flash-latest'),
+    /** A lite model is enough to choose 1 of a few recipes (ADR 0004, decision 10). */
+    GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
     GEMINI_BASE_URL: z.url().default('https://generativelanguage.googleapis.com'),
     /** Per Gemini call (at most 2 per pick). 2 x this + the backoff must stay below the gateway AI_SERVICE_TIMEOUT_MS (30000). */
     GEMINI_TIMEOUT_MS: timeoutMs(12000),

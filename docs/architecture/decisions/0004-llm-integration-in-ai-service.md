@@ -5,7 +5,7 @@
 
 ## Context
 
-ai-service replaces its placeholder pick with Google Gemini (`generateContent`, REST, model from `GEMINI_MODEL`, default `gemini-flash-latest`). The LLM gets the recipe candidates from Spoonacular, the user's fridge items and the scanned products from Open Food Facts. It chooses one recipe, explains the choice and suggests one tweak.
+ai-service replaces its placeholder pick with Google Gemini (`generateContent`, REST, model from `GEMINI_MODEL`, default `gemini-3.5-flash-lite`, see decision 10). The LLM gets the recipe candidates from Spoonacular, the user's fridge items and the scanned products from Open Food Facts. It chooses one recipe, explains the choice and suggests one tweak.
 
 An LLM is a different kind of dependency from the two data APIs:
 
@@ -40,6 +40,7 @@ An LLM is a different kind of dependency from the two data APIs:
    - The `x-data-source` response header (`real`, `cache`, `mock`, `fallback`) tells the gateway where the pick came from.
 8. **Timeouts.** `GEMINI_TIMEOUT_MS` is 12 s per call. The worst case is 2 calls plus the backoff, about 25.5 s, so the gateway waits up to `AI_SERVICE_TIMEOUT_MS` = 30 s for ai-service.
 9. **Tests never call Gemini.** They stub `fetch` with answers in the real `generateContent` format: valid, wrong id, nutrition numbers, blocked, 503, bad key, 429, 404. They also check a recorded real response (`test/fixtures/gemini-generatecontent.json`).
+10. **Default model `gemini-3.5-flash-lite`.** The first plan used `gemini-flash-latest`. That model was overloaded or not answering from about 15:20 to 17:00 on 23 December (see the incident below). When `gemini-3.5-flash-lite` was tried at 21:58, it answered on the first try (1.2 s, 1262 tokens). It was not tried during the overload, so this does not prove it is more available. Choosing 1 of at most 20 recipes and writing two short sentences does not need a larger model. A lite model is also faster and uses less of the free-tier quota. `GEMINI_MODEL` can still select any other model.
 
 ## Real incident: Gemini overloaded (23 December 2026)
 
@@ -54,7 +55,18 @@ Diagnosis without spending budget showed that the problem was on Google's side:
 - a request with a fake key was rejected in 189 ms;
 - the free `models.get` call confirmed that the key was valid and that the model is a thinking model.
 
-This is the case the fallback exists for. Without it, the meal plan would have failed even though the recipes and product data were available. The incident led to two additions: the capped thinking budget, and the one 503 retry with backoff before falling back.
+The rest of the afternoon, with at least 3 minutes between attempts:
+
+| Time | Model | Result |
+| --- | --- | --- |
+| 16:45 | gemini-flash-latest | HTTP 503 "This model is currently experiencing high demand" |
+| 16:50 | gemini-flash-latest | no answer within 20 s |
+| 16:54 | gemini-flash-latest | no answer within 20 s |
+| 16:55 | gemini-3.7-flash | HTTP 503, high demand |
+| 16:55 | gemini-2.5-flash | HTTP 404 "no longer available to new users", correctly mapped to `CONFIG_ERROR` |
+| 21:58 | gemini-3.5-flash-lite (recommended in the 404 message) | HTTP 200 in 1.2 s, valid answer on the first try, recorded as the test fixture |
+
+This is the case the fallback exists for. Without it, the meal plan would have failed even though the recipes and product data were available. The incident led to three changes: the capped thinking budget, the one 503 retry with backoff before falling back, and the switch of the default model to `gemini-3.5-flash-lite` (decision 10).
 
 ## Consequences
 
@@ -66,7 +78,7 @@ Good:
 Harder:
 - An invalid answer costs a second Gemini call, and a 503 costs one more. The worst case is about 25 s before the fallback.
 - The validation rules (sentence count, number regex) are heuristics. They can reject a good answer, which only costs a retry or gives the fallback.
-- `gemini-flash-latest` is an alias that Google can move to a newer model. The logged `modelVersion` shows which model answered, and `GEMINI_MODEL` can pin a fixed one.
+- Google retires models (`gemini-2.5-flash` already gives 404 for new keys), so the default will have to move one day. An unknown model fails clearly with `CONFIG_ERROR`, and the logged `modelVersion` shows which model answered. An alias like `gemini-flash-latest` would move by itself, but it points at the newest, most loaded model.
 - The mock and fallback texts are generic. Only the real AI explains with the fridge items.
 
 Alternatives considered:
@@ -86,7 +98,7 @@ The requirements came from my prompt:
 - `AI_SOURCE` and a cache;
 - a recorded fixture and a budget of real Gemini calls.
 
-After the 503 incident I added the 503 retry with backoff and raised the call budget from 5 to 10.
+After the 503 incident I added the 503 retry with backoff, raised the call budget from 5 to 10, and finally replaced the budget with "at most 6 more attempts, at least 3 minutes apart". I also decided to try `gemini-3.5-flash-lite` and make it the default if it answers.
 
 Claude Code proposed:
 - the candidate-id enum in the response schema;
