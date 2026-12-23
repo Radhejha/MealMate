@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { isErrorResponse } from '@mealmate/contracts';
-import { AppError, ConfigError, createService, loadConfig, port } from './index.js';
+import { AppError, callServiceDetailed, ConfigError, createService, loadConfig, port } from './index.js';
 
 const make = () => {
   const app = createService({ service: 'food-service', version: '1.2.3', logLevel: 'silent' });
@@ -59,5 +59,30 @@ describe('loadConfig', () => {
   it('lists every problem in a clear message', () => {
     expect(() => loadConfig('food-service', schema, { FOOD_SERVICE_PORT: 'abc' })).toThrow(ConfigError);
     expect(() => loadConfig('food-service', schema, { FOOD_SERVICE_PORT: 'abc' })).toThrow(/FOOD_SERVICE_PORT/);
+  });
+});
+
+describe('callServiceDetailed', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('returns data, headers and duration, and sends the request id and JSON body', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json', 'x-data-source': 'cache' } }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const r = await callServiceDetailed({
+      service: 'ai-service',
+      baseUrl: 'http://127.0.0.1:4003',
+      path: '/pick',
+      body: { a: 1 },
+      requestId: 'req-1',
+      timeoutMs: 1000,
+      responseSchema: z.object({ ok: z.boolean() }),
+    });
+    expect(r.data).toEqual({ ok: true });
+    expect(r.headers.get('x-data-source')).toBe('cache');
+    expect(r.durationMs).toBeGreaterThanOrEqual(0);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(init).toMatchObject({ method: 'POST', body: '{"a":1}', headers: { 'x-request-id': 'req-1' } });
   });
 });

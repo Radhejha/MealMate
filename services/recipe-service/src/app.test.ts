@@ -89,11 +89,12 @@ describe('recipe-service', () => {
       expect(url.searchParams.has('minProtein')).toBe(false);
     });
 
-    it('serves repeated requests from the cache', async () => {
+    it('serves repeated requests from the cache and says so in x-data-source', async () => {
       const app = buildApp(config());
-      await search(app);
+      expect((await search(app)).headers['x-data-source']).toBe('real');
       const again = await search(app, { ...searchBody, ingredients: ['skyr', 'rice', 'broccoli', 'chicken breast'] });
       expect(again.statusCode).toBe(200);
+      expect(again.headers['x-data-source']).toBe('cache');
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
@@ -149,6 +150,7 @@ describe('recipe-service', () => {
       const app = buildApp(ConfigSchema.parse({ LOG_LEVEL: 'silent', RECIPE_SOURCE: 'mock' }));
       const res = await search(app);
       expect(res.json()).toEqual({ candidates: EXAMPLE_CANDIDATES });
+      expect(res.headers['x-data-source']).toBe('mock');
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });

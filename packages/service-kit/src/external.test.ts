@@ -18,6 +18,15 @@ const codeOf = async (p: Promise<unknown>) => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('fetchExternal', () => {
+  it('sends a JSON body as POST with content-type', async () => {
+    const fetchMock = vi.fn(async () => json(200, { value: 2 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await call({ body: { q: 'x' }, headers: { 'x-test': '1' } });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(init).toMatchObject({ method: 'POST', body: '{"q":"x"}' });
+    expect(init.headers).toMatchObject({ 'content-type': 'application/json', 'x-test': '1' });
+  });
+
   it('returns validated data, ignoring unknown fields', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(200, { value: 1, extra: 'ignored' })));
     expect((await call()).data).toEqual({ value: 1 });

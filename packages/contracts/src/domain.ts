@@ -105,6 +105,40 @@ export const MealPlanRequestSchema = z.object({
 export type MealPlanRequest = z.infer<typeof MealPlanRequestSchema>;
 
 /** What the gateway returns to the web app. */
+/**
+ * Response header set by food-, recipe- and ai-service: where the data came from.
+ * real = external API, mock = *_SOURCE=mock, cache = in-memory cache, fallback = rule-based (ai-service).
+ */
+export const DATA_SOURCE_HEADER = 'x-data-source';
+export const DataSourceSchema = z.enum(['real', 'mock', 'cache', 'fallback']);
+export type DataSource = z.infer<typeof DataSourceSchema>;
+
+/** Per downstream service: was it called, how long did it take, where did the data come from. */
+export const ServiceCallMetaSchema = z.object({
+  called: z.boolean(),
+  /** Wall time; for food-service the longest of the parallel product calls. null if not called. */
+  durationMs: z.number().int().nonnegative().nullable(),
+  /** null if not called, or if the call failed before an answer (see warnings). */
+  source: DataSourceSchema.nullable(),
+  /** Number of HTTP calls (food-service: one per barcode). */
+  calls: z.number().int().nonnegative(),
+});
+export type ServiceCallMeta = z.infer<typeof ServiceCallMetaSchema>;
+
+export const MealPlanMetaSchema = z.object({
+  requestId: z.string().min(1),
+  /** Total time the gateway spent on the request. */
+  durationMs: z.number().int().nonnegative(),
+  services: z.object({
+    'recipe-service': ServiceCallMetaSchema,
+    'food-service': ServiceCallMetaSchema,
+    'ai-service': ServiceCallMetaSchema,
+  }),
+  /** What was degraded, e.g. "ai-service failed (UPSTREAM_TIMEOUT); used the rule-based pick". */
+  warnings: z.array(z.string().min(1)),
+});
+export type MealPlanMeta = z.infer<typeof MealPlanMetaSchema>;
+
 export const MealPlanResponseSchema = z.object({
   /** null when no recipe matched the fridge items and the goal. */
   pick: AiPickSchema.nullable(),
@@ -113,5 +147,7 @@ export const MealPlanResponseSchema = z.object({
   shoppingList: z.array(z.string().min(1)),
   /** A note for the user, e.g. why there is no pick. */
   message: z.string().min(1).optional(),
+  /** How the plan was made: timings, data sources, warnings. */
+  meta: MealPlanMetaSchema,
 });
 export type MealPlanResponse = z.infer<typeof MealPlanResponseSchema>;

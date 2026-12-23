@@ -1,4 +1,5 @@
 import {
+  DATA_SOURCE_HEADER,
   ProductParamsSchema,
   ProductResponseSchema,
   ProductSearchQuerySchema,
@@ -58,9 +59,10 @@ export function buildApp(config: Config) {
   );
 
   // Registered before /products/:barcode; Fastify prefers the static route anyway.
-  app.get('/products/search', async (request) => {
+  app.get('/products/search', async (request, reply) => {
     const { q } = parseInput(ProductSearchQuerySchema, request.query, 'query');
     if (!off) {
+      reply.header(DATA_SOURCE_HEADER, 'mock');
       return parseOutput(ProductSearchResponseSchema, { products: EXAMPLE_SEARCH_RESULTS });
     }
     const key = q.toLowerCase();
@@ -69,12 +71,14 @@ export function buildApp(config: Config) {
       return off.search(q);
     });
     request.log.info({ q, results: products.length, cached }, cached ? 'search served from cache' : 'searched Open Food Facts');
+    reply.header(DATA_SOURCE_HEADER, cached ? 'cache' : 'real');
     return parseOutput(ProductSearchResponseSchema, { products });
   });
 
-  app.get('/products/:barcode', async (request) => {
+  app.get('/products/:barcode', async (request, reply) => {
     const { barcode } = parseInput(ProductParamsSchema, request.params, 'path parameters');
     if (!off) {
+      reply.header(DATA_SOURCE_HEADER, 'mock');
       if (barcode === UNKNOWN_BARCODE) throw notFound(barcode);
       return parseOutput(ProductResponseSchema, exampleProduct(barcode));
     }
@@ -83,6 +87,7 @@ export function buildApp(config: Config) {
       return off.getProduct(barcode);
     });
     request.log.info({ barcode, found: product !== null, cached }, cached ? 'product served from cache' : 'looked up Open Food Facts');
+    reply.header(DATA_SOURCE_HEADER, cached ? 'cache' : 'real');
     if (!product) throw notFound(barcode);
     return parseOutput(ProductResponseSchema, product);
   });

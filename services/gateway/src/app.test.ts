@@ -42,9 +42,14 @@ const product = {
   nutriScore: 'c',
 };
 const pick = { recipeId: 634434, why: 'Fits the goal.', tweak: 'Add broccoli.', source: 'gemini', promptVersion: 'pick-v1' };
+// The rule-based pick for `candidates` and the goal: 671 kcal is closer to 600 than 309 kcal.
+const RULE_PICK = 649036;
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const json = (status: number, body: unknown, source?: string) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...(source ? { 'x-data-source': source } : {}) },
+  });
 const serviceError = (status: number, code: string, service: string, message: string) =>
   json(status, { error: { code, message, service, requestId: 'x' } });
 const productNotFound = () => serviceError(404, 'PRODUCT_NOT_FOUND', 'food-service', 'No product found for barcode 4006040000003');
@@ -53,12 +58,12 @@ const productNotFound = () => serviceError(404, 'PRODUCT_NOT_FOUND', 'food-servi
 function mockDownstream(overrides: Partial<Record<'recipe' | 'food' | 'ai', () => Promise<Response>>> = {}) {
   const fetchMock = vi.fn(async (input: string | URL | Request) => {
     const url = new URL(String(input));
-    if (url.port === '4002') return overrides.recipe ? overrides.recipe() : json(200, { candidates });
+    if (url.port === '4002') return overrides.recipe ? overrides.recipe() : json(200, { candidates }, 'real');
     if (url.port === '4001') {
       if (overrides.food) return overrides.food();
-      return url.pathname.endsWith('/4006040000003') ? productNotFound() : json(200, product);
+      return url.pathname.endsWith('/4006040000003') ? productNotFound() : json(200, product, 'cache');
     }
-    if (url.port === '4003') return overrides.ai ? overrides.ai() : json(200, pick);
+    if (url.port === '4003') return overrides.ai ? overrides.ai() : json(200, pick, 'real');
     throw new Error(`unexpected call to ${url}`);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -66,8 +71,10 @@ function mockDownstream(overrides: Partial<Record<'recipe' | 'food' | 'ai', () =
 }
 const pathsCalled = (fetchMock: ReturnType<typeof mockDownstream>) =>
   fetchMock.mock.calls.map(([u]) => new URL(String(u)).pathname);
-const bodyOf = (fetchMock: ReturnType<typeof mockDownstream>, i: number) =>
-  JSON.parse(String((fetchMock.mock.calls[i]![1] as RequestInit).body));
+const bodyOfPath = (fetchMock: ReturnType<typeof mockDownstream>, path: string) => {
+  const call = fetchMock.mock.calls.find(([u]) => new URL(String(u)).pathname === path)!;
+  return JSON.parse(String((call[1] as RequestInit).body));
+};
 const mealPlan = (payload: unknown = request, headers: Record<string, string> = {}) =>
   app.inject({ method: 'POST', url: '/meal-plan', payload, headers });
 
@@ -85,7 +92,7 @@ describe('gateway', () => {
   });
 
   describe('POST /meal-plan', () => {
-    it('orchestrates recipes -> products -> AI pick and returns a MealPlanResponse', async () => {
+    it('calls recipes and products in parallel, then the AI, and returns a MealPlanResponse with meta', async () => {
       const fetchMock = mockDownstream();
       const res = await mealPlan(request, { 'x-request-id': 'trace-42' });
 
@@ -93,38 +100,67 @@ describe('gateway', () => {
       const body = MealPlanResponseSchema.parse(res.json());
       expect(body.pick).toEqual(pick);
       expect(body.candidates).toEqual(candidates);
-      expect(body.candidates[0]!.imageUrl).toMatch(/^https:/);
       // missing ingredients of the pick, without duplicates
       expect(body.shoppingList).toEqual(['garlic', 'lightly basil leaves']);
       expect(body.message).toBeUndefined();
 
-      // recipes first, then products (both barcodes), then the AI pick
+      // recipes and both barcodes first (any order), the AI pick last
       const calls = pathsCalled(fetchMock);
-      expect(calls[0]).toBe('/recipes/search');
-      expect(calls.slice(1, 3).sort()).toEqual(['/products/20047559', '/products/4006040000003']);
+      expect(calls.slice(0, 3).sort()).toEqual(['/products/20047559', '/products/4006040000003', '/recipes/search']);
       expect(calls[3]).toBe('/pick');
 
       // ingredient names are de-duplicated (rice / Rice)
-      expect(bodyOf(fetchMock, 0).ingredients).toEqual(['chicken breast', 'rice', 'greek yogurt', 'mystery jar']);
-      // the request id is passed on to every service
+      expect(bodyOfPath(fetchMock, '/recipes/search').ingredients).toEqual(['chicken breast', 'rice', 'greek yogurt', 'mystery jar']);
       for (const [, init] of fetchMock.mock.calls) {
         expect((init as RequestInit).headers).toMatchObject({ 'x-request-id': 'trace-42' });
       }
-      // the unknown barcode is skipped, the known product goes to the AI
-      expect(bodyOf(fetchMock, 3).products).toEqual([product]);
+      // the unknown barcode is skipped (no warning), the known product goes to the AI
+      expect(bodyOfPath(fetchMock, '/pick').products).toEqual([product]);
+
+      expect(body.meta).toMatchObject({
+        requestId: 'trace-42',
+        services: {
+          'recipe-service': { called: true, source: 'real', calls: 1 },
+          'food-service': { called: true, source: 'cache', calls: 2 },
+          'ai-service': { called: true, source: 'real', calls: 1 },
+        },
+        warnings: [],
+      });
+      expect(body.meta.durationMs).toBeGreaterThanOrEqual(0);
+      expect(body.meta.services['ai-service'].durationMs).toBeGreaterThanOrEqual(0);
     });
 
-    it('returns 200 with an empty plan and a message when no recipe matches', async () => {
-      const fetchMock = mockDownstream({ recipe: async () => json(200, { candidates: [] }) });
+    it('really runs recipe-service and food-service at the same time', async () => {
+      let releaseRecipes!: () => void;
+      const recipesReleased = new Promise<void>((r) => (releaseRecipes = r));
+      let foodCalledWhileRecipesPending = false;
+      let recipesPending = true;
+      mockDownstream({
+        recipe: async () => {
+          await recipesReleased;
+          recipesPending = false;
+          return json(200, { candidates }, 'real');
+        },
+        food: async () => {
+          foodCalledWhileRecipesPending = recipesPending;
+          return json(200, product, 'real');
+        },
+      });
+      const pending = mealPlan();
+      await new Promise((r) => setTimeout(r, 20));
+      releaseRecipes();
+      expect((await pending).statusCode).toBe(200);
+      expect(foodCalledWhileRecipesPending).toBe(true);
+    });
+
+    it('returns 200 with an empty plan and a message when no recipe matches (AI not called)', async () => {
+      const fetchMock = mockDownstream({ recipe: async () => json(200, { candidates: [] }, 'mock') });
       const res = await mealPlan();
       expect(res.statusCode).toBe(200);
-      expect(MealPlanResponseSchema.parse(res.json())).toEqual({
-        pick: null,
-        candidates: [],
-        shoppingList: [],
-        message: NO_RECIPES_MESSAGE,
-      });
-      expect(pathsCalled(fetchMock)).toEqual(['/recipes/search']);
+      const body = MealPlanResponseSchema.parse(res.json());
+      expect(body).toMatchObject({ pick: null, candidates: [], shoppingList: [], message: NO_RECIPES_MESSAGE });
+      expect(body.meta.services['ai-service']).toEqual({ called: false, durationMs: null, source: null, calls: 0 });
+      expect(pathsCalled(fetchMock)).not.toContain('/pick');
     });
 
     it('passes on external-API errors from recipe-service with their code and service', async () => {
@@ -143,14 +179,7 @@ describe('gateway', () => {
       }
     });
 
-    it('passes on an Open Food Facts problem from food-service', async () => {
-      mockDownstream({ food: async () => serviceError(429, 'UPSTREAM_RATE_LIMITED', 'food-service', 'Too many Open Food Facts product requests') });
-      const res = await mealPlan();
-      expect(res.statusCode).toBe(429);
-      expect(res.json().error).toMatchObject({ code: 'UPSTREAM_RATE_LIMITED', service: 'food-service' });
-    });
-
-    it('wraps other service errors as UPSTREAM_ERROR', async () => {
+    it('wraps other recipe-service errors as UPSTREAM_ERROR', async () => {
       mockDownstream({ recipe: async () => serviceError(500, 'INTERNAL_ERROR', 'recipe-service', 'Internal server error') });
       const res = await mealPlan();
       expect(res.statusCode).toBe(502);
@@ -166,28 +195,59 @@ describe('gateway', () => {
       expect(body.error).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE', service: 'recipe-service' });
     });
 
-    it('names food-service when it is down', async () => {
-      mockDownstream({ food: connectionRefused });
-      const res = await mealPlan();
-      expect(res.statusCode).toBe(503);
-      expect(res.json().error).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE', service: 'food-service' });
-    });
-
-    it('names ai-service when it times out', async () => {
-      mockDownstream({ ai: () => Promise.reject(new DOMException('timed out', 'TimeoutError')) });
-      const res = await mealPlan();
-      expect(res.statusCode).toBe(504);
-      expect(res.json().error).toMatchObject({ code: 'UPSTREAM_TIMEOUT', service: 'ai-service' });
-    });
-
-    it('rejects answers that break the contract or pick an unknown recipe', async () => {
+    it('rejects a recipe-service answer that breaks the contract', async () => {
       mockDownstream({ recipe: async () => json(200, { candidates: [{ id: 'not-a-number' }] }) });
-      let res = await mealPlan();
+      const res = await mealPlan();
       expect(res.json().error).toMatchObject({ code: 'UPSTREAM_INVALID_RESPONSE', service: 'recipe-service' });
+    });
 
-      mockDownstream({ ai: async () => json(200, { ...pick, recipeId: 999 }) });
-      res = await mealPlan();
-      expect(res.json().error).toMatchObject({ code: 'UPSTREAM_INVALID_RESPONSE', service: 'ai-service' });
+    it('plans without product data when food-service fails, with a warning', async () => {
+      for (const food of [
+        connectionRefused,
+        async () => serviceError(429, 'UPSTREAM_RATE_LIMITED', 'food-service', 'Too many Open Food Facts product requests'),
+      ]) {
+        const fetchMock = mockDownstream({ food });
+        const res = await mealPlan();
+        expect(res.statusCode).toBe(200);
+        const body = MealPlanResponseSchema.parse(res.json());
+        expect(body.pick).toEqual(pick);
+        expect(bodyOfPath(fetchMock, '/pick').products).toEqual([]);
+        expect(body.meta.warnings).toHaveLength(2); // both barcodes
+        expect(body.meta.warnings[0]).toMatch(/^food-service failed for barcode \d+ \(UPSTREAM_(UNAVAILABLE|RATE_LIMITED)/);
+        expect(body.meta.services['food-service']).toMatchObject({ called: true, source: null, durationMs: null });
+      }
+    });
+
+    it('uses the rule-based pick with source "fallback" when ai-service fails', async () => {
+      const failures: [string, () => Promise<Response>][] = [
+        ['UPSTREAM_TIMEOUT', () => Promise.reject(new DOMException('timed out', 'TimeoutError'))],
+        ['UPSTREAM_UNAVAILABLE', connectionRefused],
+        ['UPSTREAM_AUTH_FAILED', async () => serviceError(502, 'UPSTREAM_AUTH_FAILED', 'ai-service', 'Gemini rejected the API key')],
+        ['UPSTREAM_INVALID_RESPONSE', async () => json(200, { ...pick, recipeId: 999 })],
+        ['UPSTREAM_INVALID_RESPONSE', async () => json(200, { recipeId: 634434 })],
+      ];
+      for (const [code, ai] of failures) {
+        mockDownstream({ ai });
+        const res = await mealPlan();
+        expect(res.statusCode).toBe(200);
+        const body = MealPlanResponseSchema.parse(res.json());
+        expect(body.pick).toMatchObject({ recipeId: RULE_PICK, source: 'fallback', promptVersion: null });
+        expect(body.candidates).toEqual(candidates);
+        expect(body.shoppingList).toEqual(['eggs', 'soy sauce', 'sesame seeds']);
+        expect(body.meta.services['ai-service']).toMatchObject({ called: true, source: 'fallback' });
+        expect(body.meta.warnings).toEqual([expect.stringMatching(new RegExp(`^ai-service failed \\(${code}.*used the rule-based pick$`))]);
+      }
+    });
+
+    it('reports the source ai-service sends (cache, fallback)', async () => {
+      mockDownstream({ ai: async () => json(200, { ...pick, source: 'fallback' }, 'fallback') });
+      let body = MealPlanResponseSchema.parse((await mealPlan()).json());
+      expect(body.meta.services['ai-service'].source).toBe('fallback');
+      expect(body.meta.warnings).toEqual([]);
+
+      mockDownstream({ ai: async () => json(200, pick, 'cache') });
+      body = MealPlanResponseSchema.parse((await mealPlan()).json());
+      expect(body.meta.services['ai-service'].source).toBe('cache');
     });
 
     it('rejects an invalid request without calling any service', async () => {

@@ -44,7 +44,23 @@ const isTimeout = (err: unknown) =>
  *  - answer breaks contract   -> UPSTREAM_INVALID_RESPONSE (502)
  */
 export async function callService<S extends z.ZodType>(opts: CallServiceOptions<S>): Promise<z.output<S>> {
+  return (await callServiceDetailed(opts)).data;
+}
+
+export interface ServiceCallResult<T> {
+  data: T;
+  /** Response headers, e.g. x-data-source. */
+  headers: Headers;
+  /** Wall time of the call in ms (rounded). */
+  durationMs: number;
+}
+
+/** Like callService, but also returns the response headers and the duration. */
+export async function callServiceDetailed<S extends z.ZodType>(
+  opts: CallServiceOptions<S>,
+): Promise<ServiceCallResult<z.output<S>>> {
   const { service, timeoutMs } = opts;
+  const started = performance.now();
   const method = opts.method ?? (opts.body === undefined ? 'GET' : 'POST');
   const url = new URL(opts.path, opts.baseUrl);
   const headers: Record<string, string> = { accept: 'application/json', [REQUEST_ID_HEADER]: opts.requestId };
@@ -101,5 +117,5 @@ export async function callService<S extends z.ZodType>(opts: CallServiceOptions<
       { service },
     );
   }
-  return parsed.data;
+  return { data: parsed.data, headers: res.headers, durationMs: Math.round(performance.now() - started) };
 }

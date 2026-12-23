@@ -1,4 +1,5 @@
 import {
+  DATA_SOURCE_HEADER,
   RecipeSearchRequestSchema,
   RecipeSearchResponseSchema,
   type RecipeCandidate,
@@ -29,10 +30,11 @@ export function buildApp(config: Config) {
     config.RECIPE_SOURCE === 'mock' ? 'RECIPE_SOURCE=mock: returning example data' : 'using Spoonacular',
   );
 
-  app.post('/recipes/search', async (request) => {
+  app.post('/recipes/search', async (request, reply) => {
     const input = parseInput(RecipeSearchRequestSchema, request.body, 'request body');
 
     if (!spoonacular) {
+      reply.header(DATA_SOURCE_HEADER, 'mock');
       return parseOutput(RecipeSearchResponseSchema, { candidates: EXAMPLE_CANDIDATES.slice(0, input.number) });
     }
 
@@ -53,6 +55,7 @@ export function buildApp(config: Config) {
       return result.candidates;
     });
     if (cached) request.log.info({ results: candidates.length }, 'served from cache (no Spoonacular call)');
+    reply.header(DATA_SOURCE_HEADER, cached ? 'cache' : 'real');
 
     return parseOutput(RecipeSearchResponseSchema, { candidates });
   });

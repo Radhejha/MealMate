@@ -87,8 +87,8 @@ describe('food-service', () => {
 
     it('caches products and "not found" answers', async () => {
       const app = buildApp(config());
-      await app.inject({ url: '/products/20047559' });
-      await app.inject({ url: '/products/20047559' });
+      expect((await app.inject({ url: '/products/20047559' })).headers['x-data-source']).toBe('real');
+      expect((await app.inject({ url: '/products/20047559' })).headers['x-data-source']).toBe('cache');
       await app.inject({ url: '/products/4006040000003' });
       await app.inject({ url: '/products/4006040000003' });
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -169,7 +169,9 @@ describe('food-service', () => {
   describe('FOOD_SOURCE=mock', () => {
     it('returns example data without calling Open Food Facts', async () => {
       const app = buildApp(config({ FOOD_SOURCE: 'mock' }));
-      expect(ProductSchema.parse((await app.inject({ url: '/products/3017620422003' })).json()).barcode).toBe('3017620422003');
+      const res = await app.inject({ url: '/products/3017620422003' });
+      expect(ProductSchema.parse(res.json()).barcode).toBe('3017620422003');
+      expect(res.headers['x-data-source']).toBe('mock');
       expect((await app.inject({ url: `/products/${UNKNOWN_BARCODE}` })).json().error.code).toBe('PRODUCT_NOT_FOUND');
       expect((await app.inject({ url: '/products/search?q=skyr' })).json().products.length).toBeGreaterThan(0);
       expect(fetchMock).not.toHaveBeenCalled();
