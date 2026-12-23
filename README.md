@@ -54,7 +54,8 @@ Each service owns exactly one external API, exposes `GET /health`, validates its
 
 > **Status:**
 > - **recipe-service** uses the real **Spoonacular** API and **food-service** uses the real **Open Food Facts** API, each with a cache, clear error codes and a `mock` fallback ([ADR 0003](docs/architecture/decisions/0003-integration-of-external-apis.md)).
-> - **ai-service** still returns a placeholder pick.
+> - **ai-service** uses **Google Gemini** with structured output. The AI only chooses the recipe and writes the explanation and the tweak, and every answer is validated. Invalid answers are retried once, then a rule-based pick is used ([ADR 0004](docs/architecture/decisions/0004-llm-integration-in-ai-service.md)).
+> - The **gateway** calls recipes and products in parallel and still answers when Open Food Facts or Gemini fail. Every plan has a `meta` block with timings and data sources ([ADR 0005](docs/architecture/decisions/0005-parallel-orchestration-and-graceful-degradation.md)).
 > - The web app is not built yet.
 
 ## Setup
@@ -65,7 +66,7 @@ Requirements: Node.js 20 or newer, npm, git. Optional: Docker. [Claude Code](htt
 git clone https://github.com/Radhejha/MealMate.git mealmate
 cd mealmate
 npm install
-cp .env.example .env      # then set SPOONACULAR_API_KEY (free key at https://spoonacular.com/food-api)
+cp .env.example .env      # then set SPOONACULAR_API_KEY and GEMINI_API_KEY (see the table)
 ```
 
 `.env` is git-ignored. Never commit API keys. All services read the `.env` in the repository root; see [.env.example](.env.example) for every setting and its default.
@@ -73,11 +74,14 @@ cp .env.example .env      # then set SPOONACULAR_API_KEY (free key at https://sp
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `SPOONACULAR_API_KEY` | none | required while `RECIPE_SOURCE=spoonacular`; recipe-service does not start without it |
+| `GEMINI_API_KEY` | none | required while `AI_SOURCE=gemini`; free key at https://aistudio.google.com/apikey |
+| `GEMINI_MODEL` | `gemini-flash-latest` | Gemini model for the AI pick |
 | `RECIPE_SOURCE` | `spoonacular` | `mock` = example recipes (no key, no quota) |
 | `FOOD_SOURCE` | `openfoodfacts` | `mock` = example products (works offline) |
-| `CACHE_TTL_SECONDS` | `600` | how long Spoonacular and Open Food Facts answers are cached |
+| `AI_SOURCE` | `gemini` | `mock` = rule-based pick (no key) |
+| `CACHE_TTL_SECONDS` | `600` | how long Spoonacular, Open Food Facts and Gemini answers are cached |
 
-Spoonacular's free plan allows 50 points per day, and one recipe search costs about 1.4 points. Repeated searches within 10 minutes come from the cache. The remaining quota is logged after every real call (`Spoonacular quota: used …, left …`). For a demo without quota, set `RECIPE_SOURCE=mock`.
+Spoonacular's free plan allows 50 points per day, and one recipe search costs about 1.4 points. Repeated searches within 10 minutes come from the cache. The remaining quota is logged after every real call (`Spoonacular quota: used …, left …`). For a demo without quota, set `RECIPE_SOURCE=mock`, or use `npm run dev:mock` for everything.
 
 ## Run, test, build
 
@@ -131,22 +135,36 @@ The request in the file:
 }
 ```
 
-The answer (real recipes from Spoonacular, placeholder AI pick, shortened; the recipes can change over time):
+The answer is shortened below. It was recorded on 2026-12-23 in Docker with real Spoonacular and Open Food Facts data and `AI_SOURCE=mock`; with Gemini, `why` and `tweak` are written by the AI and `source` is `"gemini"`. The recipes can change over time.
 
 ```json
 {
-  "pick": { "recipeId": 730914, "why": "Placeholder pick: \"Basil Infused Balsamic Oven Baked Chicken\" has 544 kcal and 56.3 g protein, ...", "tweak": "Placeholder tweak: ..." },
+  "pick": { "recipeId": 730914, "why": "\"Basil Infused Balsamic Oven Baked Chicken\" is the closest match to your lunch goal of about 600 kcal, within your limits.", "tweak": "Add a side of vegetables for more fibre without many extra calories.", "source": "mock", "promptVersion": null },
   "candidates": [
     { "id": 634434, "title": "Basil Marinated Grilled Chicken", "kcal": 309, "proteinG": 48.3, "usedIngredients": ["chicken breasts"], "missingIngredients": ["garlic", "lightly basil leaves"], "imageUrl": "https://img.spoonacular.com/recipes/634434-312x231.jpg", "sourceUrl": "https://www.foodista.com/recipe/6FPGHLSQ/basil-marinated-grilled-chicken", "readyInMinutes": 45, "servings": 8 },
     "..."
   ],
-  "shoppingList": ["balsamic vinegar", "m zarella cheese", "tomato"]
+  "shoppingList": ["balsamic vinegar", "m zarella cheese", "tomato"],
+  "meta": {
+    "requestId": "docker-1",
+    "durationMs": 585,
+    "services": {
+      "recipe-service": { "called": true, "durationMs": 552, "source": "real", "calls": 1 },
+      "food-service": { "called": true, "durationMs": 494, "source": "real", "calls": 1 },
+      "ai-service": { "called": true, "durationMs": 26, "source": "mock", "calls": 1 }
+    },
+    "warnings": []
+  }
 }
 ```
 
+`meta.services.*.source` is `real` (external API called), `cache`, `mock` or `fallback`. recipe-service and food-service run in parallel, so the total is close to the slower of the two plus the AI.
+
 If no recipe matches, the answer is `200` with `"pick": null`, empty lists and a `message`.
 
-Errors use one shared format, and `service` names the service where the problem is:
+If Gemini or ai-service fails (down, too slow, bad key, quota, invalid answers), the answer is still `200`. It contains the rule-based pick with `"source": "fallback"` and a warning in `meta.warnings`. If Open Food Facts fails, the plan is made without that product, also with a warning. Only a recipe-service failure gives an error.
+
+Errors use one shared format, and `service` names the service where the problem is (here: recipe-service, or a service called directly):
 
 ```json
 { "error": { "code": "UPSTREAM_UNAVAILABLE", "message": "recipe-service is not reachable at http://127.0.0.1:4002", "service": "recipe-service", "requestId": "demo-1" } }
@@ -157,11 +175,11 @@ Errors use one shared format, and `service` names the service where the problem 
 | --- | --- | --- |
 | `VALIDATION_ERROR` | 400 | invalid request |
 | `PRODUCT_NOT_FOUND` | 404 | unknown barcode (`/products/:barcode`; skipped in `/meal-plan`) |
-| `UPSTREAM_RATE_LIMITED` | 429 | too many requests to Spoonacular / Open Food Facts |
-| `UPSTREAM_AUTH_FAILED` | 502 | Spoonacular rejected the API key |
+| `UPSTREAM_RATE_LIMITED` | 429 | too many requests to Spoonacular / Open Food Facts / Gemini |
+| `UPSTREAM_AUTH_FAILED` | 502 | Spoonacular or Gemini rejected the API key |
 | `UPSTREAM_INVALID_RESPONSE` | 502 | an API or service answered with invalid data |
 | `UPSTREAM_ERROR` | 502 | a service answered with another error |
-| `UPSTREAM_QUOTA_EXCEEDED` | 503 | Spoonacular's daily quota is used up |
+| `UPSTREAM_QUOTA_EXCEEDED` | 503 | the daily quota of Spoonacular or Gemini is used up |
 | `UPSTREAM_UNAVAILABLE` | 503 | a service or API is not reachable |
 | `UPSTREAM_TIMEOUT` | 504 | a service or API is too slow |
 

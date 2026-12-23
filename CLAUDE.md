@@ -16,7 +16,7 @@ Course rules: a clearly defined use case, at least two external APIs, a microser
 
 ## Architecture
 
-npm workspaces monorepo, TypeScript everywhere, Node 20+. Diagrams, the service table and the `POST /meal-plan` sequence are in [docs/architecture/README.md](docs/architecture/README.md); decisions are in ADR 0001 and 0002.
+npm workspaces monorepo, TypeScript everywhere, Node 20+. Diagrams, the service table and the `POST /meal-plan` sequence are in [docs/architecture/README.md](docs/architecture/README.md); decisions are in ADR 0001–0005.
 
 ```
 apps/web (planned) ──HTTP──>  services/gateway :4000 (Fastify, orchestrator / BFF)
@@ -29,17 +29,20 @@ packages/service-kit: shared Fastify setup: /health, x-request-id, error handler
 
 Current state:
 - recipe-service calls **Spoonacular** and food-service calls **Open Food Facts**, both with a zod-validated mapping, a TTL cache and a `mock` fallback ([ADR 0003](docs/architecture/decisions/0003-integration-of-external-apis.md)).
-- ai-service still returns a placeholder pick.
-- Next: Gemini in ai-service, then the web app.
+- ai-service calls **Gemini** with structured output. The versioned prompt is `services/ai-service/prompts/pick-v1.md`. The answer is validated with zod and retried once (also once after a 503), then a rule-based `fallback` is used. The AI never supplies nutrition values ([ADR 0004](docs/architecture/decisions/0004-llm-integration-in-ai-service.md)).
+- The gateway calls recipe- and food-service in parallel. If food- or ai-service fails it degrades with a warning, and every plan has a `meta` block. Services report their data source in the `x-data-source` header ([ADR 0005](docs/architecture/decisions/0005-parallel-orchestration-and-graceful-degradation.md)).
+- Next: the web app.
 
 A new service or route follows the existing pattern: `src/config.ts` (zod schema with `baseConfigShape`), `src/app.ts` (`buildApp(config)` with `createService`, `parseInput`/`parseOutput`), `src/server.ts` (`loadConfigOrExit` + `startService`), `src/dev.ts` (pretty logs), `src/app.test.ts` (vitest with `app.inject`). Downstream calls go through `callService`.
 
-External APIs (ADR 0003): one client file per API in the owning service (e.g. `src/spoonacular.ts`, `src/openfoodfacts.ts`) with:
+External APIs (ADR 0003): one client file per API in the owning service (e.g. `src/spoonacular.ts`, `src/openfoodfacts.ts`, `src/gemini.ts`) with:
 - a zod schema of the external response (only the fields used), a mapping to the contracts, and the call via `fetchExternal` (timeout, error-code mapping, `secrets`);
 - keys only in headers;
-- a `TtlCache` around real calls, and a `*_SOURCE=mock` switch.
+- a `TtlCache` around real calls, a `*_SOURCE=mock` switch (also forced by `--mock` in `src/dev.ts`), and the `x-data-source` response header.
 
-Tests never call real APIs. They use recorded fixtures in `services/*/test/fixtures/` and `vi.stubGlobal('fetch', ...)`. **Spoonacular quota is small (50 points/day, ~1.4 per search): keep real calls to a minimum and say how many you made.**
+LLM calls (ADR 0004): prompts are versioned files (`prompts/<name>-vN.md`; never edit a released version, add a new one); untrusted text goes into a delimited, escaped data block; the AI chooses, the APIs supply the facts.
+
+Tests never call real APIs. They use recorded fixtures in `services/*/test/fixtures/` and `vi.stubGlobal('fetch', ...)`. **Spoonacular quota is small (50 points/day, ~1.4 per search): keep real calls to a minimum and say how many you made.** The same goes for Gemini (free tier, rate-limited, sometimes overloaded): use the free `models.get` / `models.list` calls for diagnosis before spending a `generateContent` call.
 
 ## Folder map
 
@@ -55,7 +58,7 @@ Tests never call real APIs. They use recorded fixtures in `services/*/test/fixtu
 | `services/*/Dockerfile`, `docker-compose.yml` | Optional container setup |
 | `docs/architecture/` | Architecture overview with Mermaid diagrams and service table |
 | `docs/examples/` | Example requests, e.g. `meal-plan-request.json` |
-| `docs/architecture/decisions/` | ADRs (`NNNN-title.md`, template in the README): 0001 service per API + gateway, 0002 TypeScript/Fastify/zod |
+| `docs/architecture/decisions/` | ADRs (`NNNN-title.md`, template in the README): 0001 service per API + gateway, 0002 TypeScript/Fastify/zod, 0003 external APIs, 0004 LLM in ai-service, 0005 parallel orchestration + degradation |
 | `docs/diary/` | Daily diary `YYYY-MM-DD.md` (drafts via `/diary`) |
 | `docs/prompts/` | `prompt-dump.md` (generated, annotated by hand) and prompt write-ups |
 | `docs/reflection/` | Reflection on the AI-assisted process |
@@ -70,6 +73,7 @@ Tests never call real APIs. They use recorded fixtures in `services/*/test/fixtu
 ```bash
 npm install
 npm run dev            # build packages, then start all four services (tsx watch) with coloured prefixes
+npm run dev:mock       # same, but every *_SOURCE=mock: no keys, no quota (for graders)
 npm run dev:gateway    # start one service on its own (also dev:food, dev:recipe, dev:ai), e.g. to stop it in a demo
 npm test               # build packages, then run all vitest tests (root vitest.config.ts, one summary)
 npm run build          # contracts -> service-kit -> services (tsc to dist/)
@@ -99,7 +103,7 @@ curl -X POST http://localhost:4000/meal-plan -H "content-type: application/json"
   --data-binary @docs/examples/meal-plan-request.json
 ```
 
-On Windows PowerShell use `curl.exe` (not the `curl` alias), on one line. `RECIPE_SOURCE=mock` / `FOOD_SOURCE=mock` (in `.env` or the environment) switch to example data without key, quota or network. Errors always have the shape `{ "error": { "code", "message", "service", "requestId" } }`; for a failing downstream service, `service` names it (503/504/502).
+On Windows PowerShell use `curl.exe` (not the `curl` alias), on one line. `RECIPE_SOURCE=mock` / `FOOD_SOURCE=mock` / `AI_SOURCE=mock` (in `.env` or the environment, or all at once with `npm run dev:mock`) switch to example data without key, quota or network. Errors always have the shape `{ "error": { "code", "message", "service", "requestId" } }`; for a failing downstream service, `service` names it (503/504/502). Only a recipe-service failure ends `/meal-plan` with an error; food- and ai-service failures give a `200` with warnings in `meta` (and `pick.source: "fallback"`).
 
 ## AI collaboration logging
 

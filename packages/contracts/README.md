@@ -12,7 +12,8 @@ The package is built to `dist/` with `tsc`. Build it before other workspaces use
 
 | File | Schemas |
 | --- | --- |
-| `src/domain.ts` | `MealType`, `Ingredient`, `MealGoal`, `NutrientsPer100g` (values may be `null`), `NutriScore`, `Product` (with optional `quantity`), `RecipeCandidate` (kcal and protein per serving; optional `imageUrl`, `sourceUrl`, `readyInMinutes`, `servings`), `AiPick`, `MealPlanRequest`, `MealPlanResponse` (`pick` is `null` when no recipe matched; optional `message`) |
+| `src/domain.ts` | `MealType`, `Ingredient`, `MealGoal`, `NutrientsPer100g` (values may be `null`), `NutriScore`, `Product` (with optional `quantity`), `RecipeCandidate` (kcal and protein per serving; optional `imageUrl`, `sourceUrl`, `readyInMinutes`, `servings`), `AiPick` (`recipeId`, `why`, `tweak`, `source`: gemini / mock / fallback, `promptVersion`), `DataSource` (real / mock / cache / fallback) and `DATA_SOURCE_HEADER` (`x-data-source`), `MealPlanRequest`, `MealPlanResponse` (`pick` is `null` when no recipe matched; optional `message`; `meta` = `MealPlanMeta` with request id, duration, per-service `ServiceCallMeta` and warnings) |
+| `src/pick.ts` | Not a schema, a pure function shared by ai-service and gateway: `ruleBasedPick(goal, candidates, source)` = the candidate closest to the target kcal within the limits (ties: fewer missing ingredients), with a short explanation. Used for mock mode and both fallbacks |
 | `src/services.ts` | `ServiceName`, `HealthResponse`, and the per-service contracts: `ProductParams`/`ProductResponse` and `ProductSearchQuery`/`ProductSearchResponse` (food-service), `RecipeSearchRequest` (optional `number`, default 5)/`RecipeSearchResponse` (recipe-service), `PickRequest`/`PickResponse` (ai-service) |
 | `src/errors.ts` | `ErrorResponse`, `ErrorCode`, `HTTP_STATUS_BY_CODE`, `createErrorResponse()`, `isErrorResponse()` |
 

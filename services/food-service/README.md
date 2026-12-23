@@ -19,6 +19,7 @@ Microservice that wraps **Open Food Facts**: product lookup by barcode and produ
   - kcal is computed from kJ when only kJ is given;
   - brand (search-API tags like `xx:arla` are cleaned up), quantity, and Nutri-Score `a`–`e` (`unknown` → `null`).
 - **Not found:** Open Food Facts answers with HTTP 404 and `status: 0`; an invalid barcode answers with HTTP 200 and `status: 0`. Both become **`404 PRODUCT_NOT_FOUND`**. The gateway skips such items.
+- **Data source:** the response header `x-data-source` is `real`, `cache` or `mock` (shown by the gateway in `meta`).
 - **Cache:** products, "not found" answers and searches are cached in memory for `CACHE_TTL_SECONDS` (default 600). Searches are cached case-insensitively.
 - **Rate limits:** Open Food Facts allows 100 product reads and 10 searches per minute. The service enforces this itself and answers `429 UPSTREAM_RATE_LIMITED` before calling Open Food Facts. Cache hits do not count.
 

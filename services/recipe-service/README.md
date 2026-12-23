@@ -26,6 +26,7 @@ Microservice that wraps **Spoonacular**: finds recipes for the available ingredi
   - optionally `imageUrl`, `sourceUrl`, `readyInMinutes` and `servings`.
 - Recipes without calories or protein are skipped (logged as a warning).
 - After every real call, the quota headers are logged at info level, e.g. `Spoonacular quota: used 1.43, left 48.58`.
+- The response header `x-data-source` says where the answer came from: `real`, `cache` or `mock` (shown by the gateway in `meta`).
 - Results are cached in memory for `CACHE_TTL_SECONDS` (default 600). A repeated search with the same ingredients (any order) and goal costs no quota.
 - Spoonacular's free plan has **50 points per day**; one search costs about 1.4 points.
 
