@@ -3,7 +3,7 @@
     { "name": "chicken breast", "quantity": 300, "unit": "g" },
     { "name": "rice", "quantity": 200, "unit": "g" },
     { "name": "broccoli" },
-    { "name": "skyr", "barcode": "4006040000000" }
+    { "name": "greek yogurt", "barcode": "20047559" }
   ],
   "goal": { "mealType": "lunch", "targetKcal": 600, "maxKcal": 700, "minProteinG": 45 }
 }

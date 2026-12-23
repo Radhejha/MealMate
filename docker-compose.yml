@@ -2,6 +2,7 @@
 #   docker compose up --build        then: curl localhost:4000/health
 # API keys come from the .env file in this folder (Compose reads it for ${...});
 # each service only gets the variables it needs.
+# Without keys: RECIPE_SOURCE=mock FOOD_SOURCE=mock AI_SOURCE=mock docker compose up --build
 
 name: mealmate
 
@@ -64,6 +65,11 @@ services:
       - "4003:4003"
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      AI_SOURCE: ${AI_SOURCE:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_TIMEOUT_MS: ${GEMINI_TIMEOUT_MS:-12000}
+      GEMINI_THINKING_BUDGET: ${GEMINI_THINKING_BUDGET:-512}
+      GEMINI_RETRY_BACKOFF_MS: ${GEMINI_RETRY_BACKOFF_MS:-1500}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-600}
     restart: unless-stopped

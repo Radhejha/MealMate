@@ -12,6 +12,27 @@ It is a university project for the course *From Coding to Composing: Mash-Up Eng
 | [Spoonacular](https://spoonacular.com/food-api) | Recipes that fit the ingredients and the meal goal |
 | [Google Gemini](https://ai.google.dev/) | AI pick, short explanation and a tweak |
 
+## Quick start without API keys
+
+For graders and first-time users: this runs the whole system with example data. It needs no API keys, no `.env` file and no network access to the external APIs. Node.js 20 or newer is required.
+
+```bash
+git clone https://github.com/Radhejha/MealMate.git mealmate
+cd mealmate
+npm install
+npm run dev:mock
+```
+
+`npm run dev:mock` starts all four services with `RECIPE_SOURCE=mock`, `FOOD_SOURCE=mock` and `AI_SOURCE=mock`. These settings override any values in `.env`, and it works the same in Windows cmd, PowerShell, macOS and Linux. In a second terminal:
+
+```bash
+curl -X POST http://localhost:4000/meal-plan -H "content-type: application/json" --data-binary @docs/examples/meal-plan-request.json
+```
+
+On Windows PowerShell, use `curl.exe` instead of `curl`. The answer is a full meal plan: example recipes, a rule-based pick with `"source": "mock"`, a shopping list and a `meta` block in which every service reports `"source": "mock"`. Stop it with `Ctrl+C`.
+
+To use the real APIs, follow [Setup](#setup) below. In real mode a service refuses to start if its key is missing, and it says which key to set.
+
 ## Repository
 
 GitHub (private): <https://github.com/Radhejha/MealMate>
@@ -63,6 +84,7 @@ Spoonacular's free plan allows 50 points per day, and one recipe search costs ab
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Builds the shared packages, then starts all four services with automatic restart and readable logs, each line marked `[gateway]`, `[food]`, `[recipe]` or `[ai]` |
+| `npm run dev:mock` | Same, but every service uses example data: no keys, no quota ([Quick start](#quick-start-without-api-keys)) |
 | `npm run dev:gateway`, `dev:food`, `dev:recipe`, `dev:ai` | Starts one service on its own, e.g. to stop one during a demo and show how the gateway reacts |
 | `npm test` | Runs all tests (vitest) with one summary |
 | `npm run build` | Compiles contracts → service-kit → services to `dist/` |
@@ -75,7 +97,7 @@ Spoonacular's free plan allows 50 points per day, and one recipe search costs ab
 | recipe-service | http://localhost:4002 |
 | ai-service | http://localhost:4003 |
 
-**With Docker (optional):** `docker compose up --build` starts the same four services in containers on the same ports, and `docker compose down` stops them. API keys are taken from `.env`.
+**With Docker (optional):** `docker compose up --build` starts the same four services in containers on the same ports, and `docker compose down` stops them. API keys are taken from `.env`. Without keys: `RECIPE_SOURCE=mock FOOD_SOURCE=mock AI_SOURCE=mock docker compose up --build` (in bash; in PowerShell, set the three variables with `$env:...` first).
 
 ## Calling the services
 
@@ -103,7 +125,7 @@ The request in the file:
     { "name": "chicken breast", "quantity": 300, "unit": "g" },
     { "name": "rice", "quantity": 200, "unit": "g" },
     { "name": "broccoli" },
-    { "name": "skyr", "barcode": "4006040000000" }
+    { "name": "greek yogurt", "barcode": "20047559" }
   ],
   "goal": { "mealType": "lunch", "targetKcal": 600, "maxKcal": 700, "minProteinG": 45 }
 }

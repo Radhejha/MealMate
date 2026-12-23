@@ -6,6 +6,7 @@
   "main": "./dist/server.js",
   "scripts": {
     "dev": "tsx watch src/dev.ts",
+    "dev:mock": "tsx watch src/dev.ts --mock",
     "start": "node dist/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
