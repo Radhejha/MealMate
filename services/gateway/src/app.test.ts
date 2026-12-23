@@ -261,3 +261,52 @@ describe('gateway', () => {
     });
   });
 });
+
+describe('gateway product routes (for the web app)', () => {
+  it('GET /products/search forwards the search term to food-service', async () => {
+    const fetchMock = mockDownstream({ food: async () => json(200, { products: [product] }, 'real') });
+    const res = await app.inject({ url: '/products/search?q=greek%20yogurt', headers: { 'x-request-id': 'search-1' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ products: [product] });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe('http://127.0.0.1:4001/products/search?q=greek%20yogurt');
+    expect((init as RequestInit).headers).toMatchObject({ 'x-request-id': 'search-1' });
+  });
+
+  it('GET /products/search rejects a too short term without calling food-service', async () => {
+    const fetchMock = mockDownstream();
+    const res = await app.inject({ url: '/products/search?q=a' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatchObject({ code: 'VALIDATION_ERROR', service: 'gateway' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('GET /products/:barcode returns the product', async () => {
+    mockDownstream();
+    const res = await app.inject({ url: '/products/20047559' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(product);
+  });
+
+  it('GET /products/:barcode keeps 404 PRODUCT_NOT_FOUND for an unknown barcode', async () => {
+    mockDownstream();
+    const res = await app.inject({ url: '/products/4006040000003' });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error).toMatchObject({ code: 'PRODUCT_NOT_FOUND', service: 'food-service' });
+  });
+
+  it('GET /products/:barcode rejects an invalid barcode and names food-service when it is down', async () => {
+    mockDownstream({ food: connectionRefused });
+    expect((await app.inject({ url: '/products/12ab' })).json().error.code).toBe('VALIDATION_ERROR');
+    const res = await app.inject({ url: '/products/20047559' });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE', service: 'food-service' });
+  });
+
+  it('passes on an Open Food Facts rate limit from food-service', async () => {
+    mockDownstream({ food: async () => serviceError(429, 'UPSTREAM_RATE_LIMITED', 'food-service', 'Too many Open Food Facts searches') });
+    const res = await app.inject({ url: '/products/search?q=skyr' });
+    expect(res.statusCode).toBe(429);
+    expect(res.json().error).toMatchObject({ code: 'UPSTREAM_RATE_LIMITED', service: 'food-service' });
+  });
+});

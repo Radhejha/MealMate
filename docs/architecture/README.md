@@ -36,7 +36,7 @@ flowchart LR
 | Service | Port | Endpoints | External API it owns | Config |
 | --- | --- | --- | --- | --- |
 | `apps/web` (planned) | 5173 | UI | none (talks only to the gateway) | n/a |
-| `services/gateway` | 4000 | `GET /health`, `POST /meal-plan` | none (orchestrates the services below; rule-based fallback pick) | `FOOD_SERVICE_URL`, `RECIPE_SERVICE_URL`, `AI_SERVICE_URL`, `DOWNSTREAM_TIMEOUT_MS` (8000), `AI_SERVICE_TIMEOUT_MS` (30000) |
+| `services/gateway` | 4000 | `GET /health`, `POST /meal-plan`, `GET /products/search?q=`, `GET /products/:barcode` (forwarded to food-service) | none (orchestrates the services below; rule-based fallback pick) | `FOOD_SERVICE_URL`, `RECIPE_SERVICE_URL`, `AI_SERVICE_URL`, `DOWNSTREAM_TIMEOUT_MS` (8000), `AI_SERVICE_TIMEOUT_MS` (30000) |
 | `services/food-service` | 4001 | `GET /health`, `GET /products/:barcode`, `GET /products/search?q=` (max 5) | Open Food Facts (API v2 + search API) | `FOOD_SOURCE` (openfoodfacts / mock), `OFF_USER_AGENT`, `OFF_TIMEOUT_MS` (6000), `OFF_PRODUCT_RATE_LIMIT_PER_MIN` (100), `OFF_SEARCH_RATE_LIMIT_PER_MIN` (10), `CACHE_TTL_SECONDS` (600) |
 | `services/recipe-service` | 4002 | `GET /health`, `POST /recipes/search` | Spoonacular (`complexSearch`) | `RECIPE_SOURCE` (spoonacular / mock), `SPOONACULAR_API_KEY` (required for spoonacular), `SPOONACULAR_TIMEOUT_MS` (6000), `CACHE_TTL_SECONDS` (600) |
 | `services/ai-service` | 4003 | `GET /health`, `POST /pick` | Google Gemini (`generateContent`, structured output) | `AI_SOURCE` (gemini / mock), `GEMINI_API_KEY` (required for gemini), `GEMINI_MODEL` (gemini-3.5-flash-lite), `GEMINI_TIMEOUT_MS` (12000), `GEMINI_THINKING_BUDGET` (512), `GEMINI_RETRY_BACKOFF_MS` (1500), `CACHE_TTL_SECONDS` (600) |

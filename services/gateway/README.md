@@ -4,6 +4,7 @@ Orchestrator / backend-for-frontend (Fastify). It is the only service the web ap
 
 - Port: `4000` (`GATEWAY_PORT`)
 - `GET /health`
+- `GET /products/search?q=` and `GET /products/:barcode`: forwarded to food-service, so the web app needs only the gateway (ADR 0006). Errors are passed on, and an unknown barcode stays `404 PRODUCT_NOT_FOUND`.
 - `POST /meal-plan` with `MealPlanRequest { fridgeItems, goal }` → `MealPlanResponse { pick, candidates, shoppingList, products, message?, meta }`
 
 **Flow of `POST /meal-plan`:**

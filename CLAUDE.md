@@ -92,7 +92,7 @@ Dev logs are pretty-printed with pino-pretty (`src/dev.ts` in each service sets 
 
 | Service | Port | Endpoints |
 | --- | --- | --- |
-| gateway | 4000 | `GET /health`, `POST /meal-plan` |
+| gateway | 4000 | `GET /health`, `POST /meal-plan`, `GET /products/search?q=`, `GET /products/:barcode` (forwarded to food-service) |
 | food-service | 4001 | `GET /health`, `GET /products/:barcode` (unknown → `404 PRODUCT_NOT_FOUND`), `GET /products/search?q=` |
 | recipe-service | 4002 | `GET /health`, `POST /recipes/search` |
 | ai-service | 4003 | `GET /health`, `POST /pick` |

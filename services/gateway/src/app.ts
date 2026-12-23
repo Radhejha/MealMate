@@ -4,7 +4,10 @@ import {
   MealPlanRequestSchema,
   MealPlanResponseSchema,
   PickResponseSchema,
+  ProductParamsSchema,
   ProductResponseSchema,
+  ProductSearchQuerySchema,
+  ProductSearchResponseSchema,
   RecipeSearchResponseSchema,
   ruleBasedPick,
   type AiPick,
@@ -16,6 +19,7 @@ import {
 } from '@mealmate/contracts';
 import {
   AppError,
+  callService,
   callServiceDetailed,
   createService,
   parseInput,
@@ -205,6 +209,43 @@ export function buildApp(config: Config) {
       products,
       meta: meta(),
     });
+  });
+
+  // --- product routes for the web app (ADR 0006): the web app talks only to the gateway ---
+
+  /** GET /products/search?q= -> food-service (Open Food Facts search, max 5). */
+  app.get('/products/search', async (request) => {
+    const { q } = parseInput(ProductSearchQuerySchema, request.query, 'query');
+    const result = await callService({
+      service: 'food-service',
+      baseUrl: config.FOOD_SERVICE_URL,
+      path: `/products/search?q=${encodeURIComponent(q)}`,
+      requestId: request.id,
+      timeoutMs: config.DOWNSTREAM_TIMEOUT_MS,
+      responseSchema: ProductSearchResponseSchema,
+    });
+    return parseOutput(ProductSearchResponseSchema, result);
+  });
+
+  /** GET /products/:barcode -> food-service. An unknown barcode stays 404 PRODUCT_NOT_FOUND. */
+  app.get('/products/:barcode', async (request) => {
+    const { barcode } = parseInput(ProductParamsSchema, request.params, 'path parameters');
+    try {
+      const product = await callService({
+        service: 'food-service',
+        baseUrl: config.FOOD_SERVICE_URL,
+        path: `/products/${barcode}`,
+        requestId: request.id,
+        timeoutMs: config.DOWNSTREAM_TIMEOUT_MS,
+        responseSchema: ProductResponseSchema,
+      });
+      return parseOutput(ProductResponseSchema, product);
+    } catch (err) {
+      if (err instanceof AppError && err.upstreamCode === 'PRODUCT_NOT_FOUND') {
+        throw new AppError('PRODUCT_NOT_FOUND', `No product found for barcode ${barcode}`, { service: 'food-service' });
+      }
+      throw err;
+    }
   });
 
   return app;
