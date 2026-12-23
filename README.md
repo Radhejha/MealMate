@@ -12,8 +12,7 @@ It is a university project for the course *From Coding to Composing: Mash-Up Eng
 | [Spoonacular](https://spoonacular.com/food-api) | Recipes that fit the ingredients and the meal goal |
 | [Google Gemini](https://ai.google.dev/) | AI pick, short explanation and a tweak |
 
-<!-- Screenshot placeholder: replace with a real screenshot of http://localhost:5173 after a search, e.g. docs/images/web-app.png -->
-> **Screenshot:** _coming soon_ (`docs/images/web-app.png`: the result page with the pick card and the open "Under the hood" panel).
+![The MealMate web app at http://localhost:5173: "My fridge" (add by name or barcode), "My goal" and the result area](docs/images/mealmate-web.png)
 
 ## Quick start without API keys
 
