@@ -1,0 +1,140 @@
+{
+  "goal": {
+    "mealType": "lunch",
+    "targetKcal": 600,
+    "maxKcal": 700,
+    "minProteinG": 45
+  },
+  "fridgeItems": [
+    {
+      "name": "chicken breast",
+      "quantity": 300,
+      "unit": "g"
+    },
+    {
+      "name": "rice",
+      "quantity": 200,
+      "unit": "g"
+    },
+    {
+      "name": "broccoli"
+    },
+    {
+      "name": "skyr",
+      "barcode": "20047559"
+    }
+  ],
+  "candidates": [
+    {
+      "id": 634434,
+      "title": "Basil Marinated Grilled Chicken",
+      "kcal": 309,
+      "proteinG": 48.3,
+      "usedIngredients": [
+        "chicken breasts"
+      ],
+      "missingIngredients": [
+        "garlic",
+        "lightly basil leaves"
+      ],
+      "imageUrl": "https://img.spoonacular.com/recipes/634434-312x231.jpg",
+      "sourceUrl": "https://www.foodista.com/recipe/6FPGHLSQ/basil-marinated-grilled-chicken",
+      "readyInMinutes": 45,
+      "servings": 8
+    },
+    {
+      "id": 638289,
+      "title": "Chicken Rollintini with Pesto, Baby Spinach & Brown Rice",
+      "kcal": 352,
+      "proteinG": 50.7,
+      "usedIngredients": [
+        "chicken breasts",
+        "brown rice"
+      ],
+      "missingIngredients": [
+        "baby spinach",
+        "chicken broth",
+        "pesto"
+      ],
+      "imageUrl": "https://img.spoonacular.com/recipes/638289-312x231.jpg",
+      "sourceUrl": "https://www.foodista.com/recipe/NGRM3W7X/chicken-rollinitini-with-pesto-baby-spinach-brown-rice",
+      "readyInMinutes": 45,
+      "servings": 4
+    },
+    {
+      "id": 730914,
+      "title": "Basil Infused Balsamic Oven Baked Chicken",
+      "kcal": 544,
+      "proteinG": 56.3,
+      "usedIngredients": [
+        "chicken breast"
+      ],
+      "missingIngredients": [
+        "balsamic vinegar",
+        "m zarella cheese",
+        "tomato"
+      ],
+      "imageUrl": "https://img.spoonacular.com/recipes/730914-312x231.jpg",
+      "sourceUrl": "https://www.pinkwhen.com/basil-infused-balsamic-oven-baked-chicken/",
+      "readyInMinutes": 45,
+      "servings": 1
+    },
+    {
+      "id": 649036,
+      "title": "Korean Candy Chicken",
+      "kcal": 671,
+      "proteinG": 56.9,
+      "usedIngredients": [
+        "rice",
+        "chicken breasts"
+      ],
+      "missingIngredients": [
+        "eggs",
+        "soy sauce",
+        "sesame seeds"
+      ],
+      "imageUrl": "https://img.spoonacular.com/recipes/649036-312x231.jpg",
+      "sourceUrl": "https://www.foodista.com/recipe/K3YCBNCV/korean-candy-chicken",
+      "readyInMinutes": 45,
+      "servings": 6
+    },
+    {
+      "id": 632244,
+      "title": "Alouette Chicken Paprika",
+      "kcal": 461,
+      "proteinG": 51,
+      "usedIngredients": [
+        "chicken breasts halves"
+      ],
+      "missingIngredients": [
+        "butter",
+        "garlic powder",
+        "alouette garlic & herbs spreadable cheese",
+        "milk",
+        "paprika"
+      ],
+      "imageUrl": "https://img.spoonacular.com/recipes/632244-312x231.jpg",
+      "sourceUrl": "https://www.foodista.com/recipe/62BLCZVT/alouette-chicken-paprika",
+      "readyInMinutes": 45,
+      "servings": 4
+    }
+  ],
+  "products": [
+    {
+      "barcode": "20047559",
+      "name": "Yogurt Greek Style",
+      "brand": "Pilos",
+      "quantity": "1 kg",
+      "nutrientsPer100g": {
+        "energyKcal": 121,
+        "proteinG": 4.6,
+        "carbohydratesG": 3.2,
+        "fatG": 10,
+        "sugarsG": 3.2,
+        "fiberG": 0.5,
+        "saltG": 0.1
+      },
+      "nutriScore": "c"
+    }
+  ]
+}

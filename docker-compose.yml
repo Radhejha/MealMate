@@ -18,7 +18,7 @@ services:
       RECIPE_SERVICE_URL: http://recipe-service:4002
       AI_SERVICE_URL: http://ai-service:4003
       DOWNSTREAM_TIMEOUT_MS: ${DOWNSTREAM_TIMEOUT_MS:-8000}
-      AI_SERVICE_TIMEOUT_MS: ${AI_SERVICE_TIMEOUT_MS:-15000}
+      AI_SERVICE_TIMEOUT_MS: ${AI_SERVICE_TIMEOUT_MS:-30000}
     depends_on:
       food-service:
         condition: service_healthy

@@ -15,6 +15,6 @@ export const ConfigSchema = z.object({
    */
   DOWNSTREAM_TIMEOUT_MS: timeoutMs(8000),
   /** AI answers take longer, so ai-service gets its own timeout. */
-  AI_SERVICE_TIMEOUT_MS: timeoutMs(15000),
+  AI_SERVICE_TIMEOUT_MS: timeoutMs(30000),
 });
 export type Config = z.infer<typeof ConfigSchema>;

@@ -5,6 +5,9 @@ export interface ExternalRequest<S extends z.ZodType> {
   /** Name of the external API, used in error messages, e.g. "Spoonacular". */
   api: string;
   url: URL;
+  /** Default GET; POST sends `body` as JSON. */
+  method?: 'GET' | 'POST';
+  body?: unknown;
   headers?: Record<string, string>;
   timeoutMs: number;
   /** The response body must match this schema (unknown extra fields are fine). */
@@ -86,8 +89,11 @@ export async function fetchExternal<S extends z.ZodType>(req: ExternalRequest<S>
     let res: Response;
     let text: string;
     try {
+      const hasBody = req.body !== undefined;
       res = await fetch(req.url, {
-        headers: { accept: 'application/json', ...req.headers },
+        method: req.method ?? (hasBody ? 'POST' : 'GET'),
+        headers: { accept: 'application/json', ...(hasBody ? { 'content-type': 'application/json' } : {}), ...req.headers },
+        ...(hasBody ? { body: JSON.stringify(req.body) } : {}),
         signal: AbortSignal.timeout(timeoutMs),
       });
       text = await res.text();

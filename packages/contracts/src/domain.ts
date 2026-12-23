@@ -74,11 +74,26 @@ export const RecipeCandidateSchema = z.object({
 });
 export type RecipeCandidate = z.infer<typeof RecipeCandidateSchema>;
 
-/** The AI's choice among the candidates. */
+/**
+ * Where a pick comes from:
+ * - gemini   = chosen by the LLM
+ * - mock     = AI_SOURCE=mock (example text, rule-based choice)
+ * - fallback = rule-based, because the AI answer was invalid twice or ai-service failed
+ */
+export const PickSourceSchema = z.enum(['gemini', 'mock', 'fallback']);
+export type PickSource = z.infer<typeof PickSourceSchema>;
+
+/**
+ * The chosen recipe with a short explanation and one tweak. The AI only chooses and explains:
+ * kcal and protein always come from the recipe data (RecipeCandidate), never from the AI.
+ */
 export const AiPickSchema = z.object({
   recipeId: z.number().int().positive(),
-  why: z.string().min(1).max(1000),
-  tweak: z.string().min(1).max(1000),
+  why: z.string().min(1).max(600),
+  tweak: z.string().min(1).max(400),
+  source: PickSourceSchema,
+  /** Version of the prompt that produced the pick (e.g. "pick-v1"); null if no prompt was used. */
+  promptVersion: z.string().min(1).nullable(),
 });
 export type AiPick = z.infer<typeof AiPickSchema>;
 

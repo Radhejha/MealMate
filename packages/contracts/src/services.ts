@@ -9,6 +9,14 @@ import {
 } from './domain.js';
 
 export const SERVICE_NAMES = ['gateway', 'food-service', 'recipe-service', 'ai-service'] as const;
+
+/**
+ * Response header set by food-, recipe- and ai-service: where the data came from.
+ * real = external API, mock = *_SOURCE=mock, cache = in-memory cache, fallback = rule-based (ai-service).
+ */
+export const DATA_SOURCE_HEADER = 'x-data-source';
+export const DataSourceSchema = z.enum(['real', 'mock', 'cache', 'fallback']);
+export type DataSource = z.infer<typeof DataSourceSchema>;
 export const ServiceNameSchema = z.enum(SERVICE_NAMES);
 export type ServiceName = z.infer<typeof ServiceNameSchema>;
 

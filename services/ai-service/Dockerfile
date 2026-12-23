@@ -38,6 +38,8 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/packages/contracts/dist packages/contracts/dist
 COPY --from=build /app/packages/service-kit/dist packages/service-kit/dist
 COPY --from=build /app/services/ai-service/dist services/ai-service/dist
+# the versioned prompt files are read at runtime (prompts/pick-v1.md)
+COPY services/ai-service/prompts services/ai-service/prompts
 USER node
 EXPOSE 4003
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \

@@ -41,7 +41,7 @@ const product = {
   nutrientsPer100g: { energyKcal: 121, proteinG: 4.6, carbohydratesG: 3.2, fatG: 10, sugarsG: 3.2, fiberG: 0.5, saltG: null },
   nutriScore: 'c',
 };
-const pick = { recipeId: 634434, why: 'Fits the goal.', tweak: 'Add broccoli.' };
+const pick = { recipeId: 634434, why: 'Fits the goal.', tweak: 'Add broccoli.', source: 'gemini', promptVersion: 'pick-v1' };
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
