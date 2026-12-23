@@ -71,7 +71,7 @@ sequenceDiagram
     alt recipe-service failed
         G-->>W: ErrorResponse, service = recipe-service (503 / 504 / 502 / 429)
     else no candidates
-        G-->>W: 200 {pick: null, candidates: [], message, meta}
+        G-->>W: 200 {pick: null, candidates: [], products, message, meta}
     end
     Note over G: food-service failed? plan without that product, warning in meta
     G->>A: POST /pick {goal, fridgeItems, candidates, products}<br/>timeout 30 s
@@ -90,7 +90,7 @@ sequenceDiagram
         G->>G: rule-based pick, source fallback, warning in meta
     end
     G->>G: shoppingList = picked recipe's missingIngredients<br/>validate MealPlanResponse (zod)
-    G-->>W: 200 {pick, candidates, shoppingList, meta}
+    G-->>W: 200 {pick, candidates, shoppingList, products, meta}
 ```
 
 `meta` holds the request id, the total duration, and per service `called`, `durationMs`, `source` (real / mock / cache / fallback) and `calls`, plus `warnings` for everything that was degraded. kcal and protein in the answer always come from Spoonacular, never from the AI.

@@ -40,11 +40,11 @@ An LLM is a different kind of dependency from the two data APIs:
    - The `x-data-source` response header (`real`, `cache`, `mock`, `fallback`) tells the gateway where the pick came from.
 8. **Timeouts.** `GEMINI_TIMEOUT_MS` is 12 s per call. The worst case is 2 calls plus the backoff, about 25.5 s, so the gateway waits up to `AI_SERVICE_TIMEOUT_MS` = 30 s for ai-service.
 9. **Tests never call Gemini.** They stub `fetch` with answers in the real `generateContent` format: valid, wrong id, nutrition numbers, blocked, 503, bad key, 429, 404. They also check a recorded real response (`test/fixtures/gemini-generatecontent.json`).
-10. **Default model `gemini-3.5-flash-lite`.** The first plan used `gemini-flash-latest`. That model was overloaded or not answering from about 15:20 to 17:00 on 23 December (see the incident below). When `gemini-3.5-flash-lite` was tried at 21:58, it answered on the first try (1.2 s, 1262 tokens). It was not tried during the overload, so this does not prove it is more available. Choosing 1 of at most 20 recipes and writing two short sentences does not need a larger model. A lite model is also faster and uses less of the free-tier quota. `GEMINI_MODEL` can still select any other model.
+10. **Default model `gemini-3.5-flash-lite`.** The first plan used `gemini-flash-latest`. That model was overloaded or not answering from about 16:20 to 17:00 (CET) on 23 December (see the incident below). When `gemini-3.5-flash-lite` was tried at 21:58, it answered on the first try (1.2 s, 1262 tokens). It was not tried during the overload, so this does not prove it is more available. Choosing 1 of at most 20 recipes and writing two short sentences does not need a larger model. A lite model is also faster and uses less of the free-tier quota. `GEMINI_MODEL` can still select any other model.
 
 ## Real incident: Gemini overloaded (23 December 2026)
 
-While the test fixture was being recorded, the first three real calls to `gemini-flash-latest` gave no answer:
+While the test fixture was being recorded (around 16:20 CET), the first three real calls to `gemini-flash-latest` gave no answer:
 
 1. No answer within 10 s (`UPSTREAM_TIMEOUT`).
 2. No answer within 30 s (`UPSTREAM_TIMEOUT`).
@@ -55,7 +55,7 @@ Diagnosis without spending budget showed that the problem was on Google's side:
 - a request with a fake key was rejected in 189 ms;
 - the free `models.get` call confirmed that the key was valid and that the model is a thinking model.
 
-The rest of the afternoon, with at least 3 minutes between attempts:
+The calls after that, at least 3 minutes apart (times in CET):
 
 | Time | Model | Result |
 | --- | --- | --- |

@@ -159,6 +159,7 @@ export function buildApp(config: Config) {
         pick: null,
         candidates: [],
         shoppingList: [],
+        products,
         message: NO_RECIPES_MESSAGE,
         meta: meta(),
       });
@@ -201,6 +202,7 @@ export function buildApp(config: Config) {
       pick,
       candidates,
       shoppingList: unique(picked.missingIngredients),
+      products,
       meta: meta(),
     });
   });

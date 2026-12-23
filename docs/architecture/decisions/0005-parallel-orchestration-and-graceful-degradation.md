@@ -33,15 +33,15 @@ The client (web app, grader, demo) should also be able to see how a plan was mad
    | no recipes found | `200`, `pick: null`, a message, ai-service not called |
 
    The rule-based pick is the same function that ai-service uses for its own fallback and for mock mode, so all three paths choose the same way.
-3. **A `meta` block in every `MealPlanResponse`** (`MealPlanMetaSchema` in `packages/contracts`):
+3. **A `meta` block in every `MealPlanResponse`** (`MealPlanMetaSchema` in `packages/contracts`). This one is from the live check on 23 December 2026, with all APIs real:
    ```json
    "meta": {
-     "requestId": "demo-1",
-     "durationMs": 2380,
+     "requestId": "live-1",
+     "durationMs": 1348,
      "services": {
-       "recipe-service": { "called": true, "durationMs": 552, "source": "real", "calls": 1 },
-       "food-service":   { "called": true, "durationMs": 494, "source": "cache", "calls": 1 },
-       "ai-service":     { "called": true, "durationMs": 1790, "source": "real", "calls": 1 }
+       "recipe-service": { "called": true, "durationMs": 333, "source": "real", "calls": 1 },
+       "food-service":   { "called": true, "durationMs": 167, "source": "real", "calls": 1 },
+       "ai-service":     { "called": true, "durationMs": 1012, "source": "real", "calls": 1 }
      },
      "warnings": []
    }
@@ -49,7 +49,8 @@ The client (web app, grader, demo) should also be able to see how a plan was mad
    - `source` comes from the `x-data-source` response header that each service sets: `real`, `cache` or `mock`, plus `fallback` from ai-service. The gateway sets `fallback` itself when it had to replace the AI pick.
    - For food-service, `durationMs` is the longest of the parallel calls.
    - `source` and `durationMs` are `null` when a service was not called or failed.
-4. **Error answers stay unchanged.** They have no `meta`, because the shared error format is the same for every service.
+4. **The found products are returned** in `products`, so the client can show the Open Food Facts nutrition data next to the recipes.
+5. **Error answers stay unchanged.** They have no `meta`, because the shared error format is the same for every service.
 
 ## Consequences
 

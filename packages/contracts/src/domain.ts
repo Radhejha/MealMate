@@ -145,6 +145,8 @@ export const MealPlanResponseSchema = z.object({
   candidates: z.array(RecipeCandidateSchema),
   /** Ingredients missing for the picked recipe. */
   shoppingList: z.array(z.string().min(1)),
+  /** Open Food Facts data of the scanned fridge items that were found (unknown barcodes are left out). */
+  products: z.array(ProductSchema),
   /** A note for the user, e.g. why there is no pick. */
   message: z.string().min(1).optional(),
   /** How the plan was made: timings, data sources, warnings. */

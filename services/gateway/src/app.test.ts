@@ -116,6 +116,7 @@ describe('gateway', () => {
       }
       // the unknown barcode is skipped (no warning), the known product goes to the AI
       expect(bodyOfPath(fetchMock, '/pick').products).toEqual([product]);
+      expect(body.products).toEqual([product]);
 
       expect(body.meta).toMatchObject({
         requestId: 'trace-42',
@@ -212,6 +213,7 @@ describe('gateway', () => {
         const body = MealPlanResponseSchema.parse(res.json());
         expect(body.pick).toEqual(pick);
         expect(bodyOfPath(fetchMock, '/pick').products).toEqual([]);
+        expect(body.products).toEqual([]);
         expect(body.meta.warnings).toHaveLength(2); // both barcodes
         expect(body.meta.warnings[0]).toMatch(/^food-service failed for barcode \d+ \(UPSTREAM_(UNAVAILABLE|RATE_LIMITED)/);
         expect(body.meta.services['food-service']).toMatchObject({ called: true, source: null, durationMs: null });

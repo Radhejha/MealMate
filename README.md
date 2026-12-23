@@ -135,30 +135,34 @@ The request in the file:
 }
 ```
 
-The answer is shortened below. It was recorded on 2026-12-23 in Docker with real Spoonacular and Open Food Facts data and `AI_SOURCE=mock`; with Gemini, `why` and `tweak` are written by the AI and `source` is `"gemini"`. The recipes can change over time.
+The answer is shortened below. It was recorded on 2026-12-23 with `npm run dev` and all three real APIs (Spoonacular, Open Food Facts, Gemini `gemini-3.5-flash-lite`). The recipes and the AI text can change over time. kcal and protein always come from Spoonacular.
 
 ```json
 {
-  "pick": { "recipeId": 730914, "why": "\"Basil Infused Balsamic Oven Baked Chicken\" is the closest match to your lunch goal of about 600 kcal, within your limits.", "tweak": "Add a side of vegetables for more fibre without many extra calories.", "source": "mock", "promptVersion": null },
+  "pick": { "recipeId": 649036, "why": "This recipe meets your protein goal and is close to your target calories while using rice and chicken from your fridge.", "tweak": "Add some broccoli from your fridge as a side.", "source": "gemini", "promptVersion": "pick-v1" },
   "candidates": [
     { "id": 634434, "title": "Basil Marinated Grilled Chicken", "kcal": 309, "proteinG": 48.3, "usedIngredients": ["chicken breasts"], "missingIngredients": ["garlic", "lightly basil leaves"], "imageUrl": "https://img.spoonacular.com/recipes/634434-312x231.jpg", "sourceUrl": "https://www.foodista.com/recipe/6FPGHLSQ/basil-marinated-grilled-chicken", "readyInMinutes": 45, "servings": 8 },
+    { "id": 649036, "title": "Korean Candy Chicken", "kcal": 671, "proteinG": 56.9, "...": "..." },
     "..."
   ],
-  "shoppingList": ["balsamic vinegar", "m zarella cheese", "tomato"],
+  "shoppingList": ["eggs", "soy sauce", "sesame seeds"],
+  "products": [
+    { "barcode": "20047559", "name": "Yogurt Greek Style", "brand": "Pilos", "quantity": "1 kg", "nutrientsPer100g": { "energyKcal": 121, "proteinG": 4.6, "carbohydratesG": 3.2, "fatG": 10, "sugarsG": 3.2, "fiberG": 0.5, "saltG": 0.1 }, "nutriScore": "c" }
+  ],
   "meta": {
-    "requestId": "docker-1",
-    "durationMs": 585,
+    "requestId": "live-1",
+    "durationMs": 1348,
     "services": {
-      "recipe-service": { "called": true, "durationMs": 552, "source": "real", "calls": 1 },
-      "food-service": { "called": true, "durationMs": 494, "source": "real", "calls": 1 },
-      "ai-service": { "called": true, "durationMs": 26, "source": "mock", "calls": 1 }
+      "recipe-service": { "called": true, "durationMs": 333, "source": "real", "calls": 1 },
+      "food-service": { "called": true, "durationMs": 167, "source": "real", "calls": 1 },
+      "ai-service": { "called": true, "durationMs": 1012, "source": "real", "calls": 1 }
     },
     "warnings": []
   }
 }
 ```
 
-`meta.services.*.source` is `real` (external API called), `cache`, `mock` or `fallback`. recipe-service and food-service run in parallel, so the total is close to the slower of the two plus the AI.
+`meta.services.*.source` is `real` (external API called), `cache`, `mock` or `fallback`. recipe-service and food-service run in parallel, so the total is close to the slower of the two plus the AI. `products` holds the Open Food Facts data of the scanned items; unknown barcodes are left out.
 
 If no recipe matches, the answer is `200` with `"pick": null`, empty lists and a `message`.
 

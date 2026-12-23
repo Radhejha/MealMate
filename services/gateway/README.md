@@ -4,15 +4,15 @@ Orchestrator / backend-for-frontend (Fastify). It is the only service the web ap
 
 - Port: `4000` (`GATEWAY_PORT`)
 - `GET /health`
-- `POST /meal-plan` with `MealPlanRequest { fridgeItems, goal }` → `MealPlanResponse { pick, candidates, shoppingList, message?, meta }`
+- `POST /meal-plan` with `MealPlanRequest { fridgeItems, goal }` → `MealPlanResponse { pick, candidates, shoppingList, products, message?, meta }`
 
 **Flow of `POST /meal-plan`:**
 1. **In parallel:**
    - recipe-service `POST /recipes/search` with the de-duplicated fridge item names and the goal → candidates from Spoonacular;
    - food-service `GET /products/:barcode` for every unique scanned barcode → Open Food Facts data. Unknown barcodes (`404 PRODUCT_NOT_FOUND`) are skipped.
-2. **No candidates** → `200 { pick: null, candidates: [], shoppingList: [], message, meta }`. ai-service is not called.
+2. **No candidates** → `200 { pick: null, candidates: [], shoppingList: [], products, message, meta }`. ai-service is not called.
 3. ai-service `POST /pick` with goal, fridge items, candidates and products → AI pick from Gemini.
-4. The shopping list is the picked recipe's `missingIngredients`, de-duplicated.
+4. The shopping list is the picked recipe's `missingIngredients`, de-duplicated. `products` returns the found Open Food Facts products, so the client can show their nutrition data.
 
 **Graceful degradation:**
 
