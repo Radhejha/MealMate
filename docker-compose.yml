@@ -1,5 +1,5 @@
 # Optional way to run all services in containers. The main way is `npm run dev`.
-#   docker compose up --build        then: curl localhost:4000/health
+#   docker compose up --build        then: open http://localhost:5173 (web app, nginx) or curl localhost:4000/health
 # API keys come from the .env file in this folder (Compose reads it for ${...});
 # each service only gets the variables it needs.
 # Without keys: RECIPE_SOURCE=mock FOOD_SOURCE=mock AI_SOURCE=mock docker compose up --build
@@ -7,6 +7,17 @@
 name: mealmate
 
 services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    restart: unless-stopped
+
   gateway:
     build:
       context: .

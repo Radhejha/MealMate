@@ -14,6 +14,7 @@ COPY services/gateway/package.json services/gateway/
 COPY services/food-service/package.json services/food-service/
 COPY services/recipe-service/package.json services/recipe-service/
 COPY services/ai-service/package.json services/ai-service/
+COPY apps/web/package.json apps/web/
 RUN npm ci --no-audit --no-fund
 COPY packages/contracts packages/contracts
 COPY packages/service-kit packages/service-kit
@@ -34,6 +35,7 @@ COPY services/gateway/package.json services/gateway/
 COPY services/food-service/package.json services/food-service/
 COPY services/recipe-service/package.json services/recipe-service/
 COPY services/ai-service/package.json services/ai-service/
+COPY apps/web/package.json apps/web/
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/packages/contracts/dist packages/contracts/dist
 COPY --from=build /app/packages/service-kit/dist packages/service-kit/dist

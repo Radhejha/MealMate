@@ -10,6 +10,7 @@
 logs
 docs
 scripts
-apps
+# apps/web/dist is excluded by **/dist; the web image needs apps/web
+**/*.test.tsx
 **/*.test.ts
 **/test/fixtures
