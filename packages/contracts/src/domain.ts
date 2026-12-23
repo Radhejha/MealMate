@@ -104,7 +104,6 @@ export const MealPlanRequestSchema = z.object({
 });
 export type MealPlanRequest = z.infer<typeof MealPlanRequestSchema>;
 
-/** What the gateway returns to the web app. */
 /**
  * Response header set by food-, recipe- and ai-service: where the data came from.
  * real = external API, mock = *_SOURCE=mock, cache = in-memory cache, fallback = rule-based (ai-service).
@@ -139,6 +138,7 @@ export const MealPlanMetaSchema = z.object({
 });
 export type MealPlanMeta = z.infer<typeof MealPlanMetaSchema>;
 
+/** What the gateway returns to the web app. */
 export const MealPlanResponseSchema = z.object({
   /** null when no recipe matched the fridge items and the goal. */
   pick: AiPickSchema.nullable(),

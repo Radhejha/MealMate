@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+/* Visible keyboard focus everywhere (accessibility). */
+:focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
+}
